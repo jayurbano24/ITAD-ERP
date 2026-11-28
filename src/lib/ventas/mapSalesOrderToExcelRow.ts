@@ -1,4 +1,5 @@
 import { formatSaleStatusLabel, formatSalesChannel } from '@/lib/ventas/salesChannel'
+import { countSaleComputersInOrder } from '@/lib/ventas/saleComputerCount'
 import type { SalesExcelRow } from '@/lib/ventas/exportSalesExcel'
 
 export type SalesOrderForExcelExport = {
@@ -25,7 +26,9 @@ export type SalesOrderForExcelExport = {
   sales_rep?: { full_name?: string | null } | null
   items?: Array<{
     serial_number?: string | null
-    asset?: { serial_number?: string | null } | null
+    asset_id?: string | null
+    line_status?: string | null
+    asset?: { serial_number?: string | null; internal_tag?: string | null } | null
   }> | null
 }
 
@@ -64,7 +67,7 @@ export function mapSalesOrderToExcelRow(order: SalesOrderForExcelExport): SalesE
     customerNit: order.customer?.tax_id_nit || '',
     invoiceNumber: formatInvoiceLabel(order.invoice_number),
     satInvoiceNumber: formatSatInvoiceLabel(order.sat_invoice_number),
-    itemsCount: items.length,
+    itemsCount: countSaleComputersInOrder(items),
     serials,
     channel: channelInfo.channel,
     channelDetail: channelInfo.detail,

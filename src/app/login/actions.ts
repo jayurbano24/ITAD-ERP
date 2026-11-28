@@ -9,6 +9,17 @@ import { SessionUsuarioSchema } from '@/lib/schemas'
 import { randomUUID } from 'crypto'
 import { resolveLoginEmail } from '@/lib/auth/resolveLoginEmail'
 
+function formatAuthErrorMessage(message: string): string {
+  const normalized = message.trim()
+  if (normalized === 'Invalid login credentials') {
+    return 'Usuario o contraseña incorrectos.'
+  }
+  if (normalized === 'Email not confirmed') {
+    return 'Confirma tu correo antes de iniciar sesión.'
+  }
+  return normalized
+}
+
 /**
  * Server Action para iniciar sesión
  * Autentica al usuario con email y password usando Supabase Auth
@@ -39,7 +50,9 @@ export async function login(formData: FormData) {
 
   if (error || !authData.user) {
     console.error('Login error:', error?.message)
-    redirect(`/?error=LoginFailed&message=${encodeURIComponent(error?.message || 'Error desconocido')}`)
+    redirect(
+      `/?error=LoginFailed&message=${encodeURIComponent(formatAuthErrorMessage(error?.message || 'Error desconocido'))}`
+    )
   }
 
   // Control de Sesión Única: Guardar deviceId en el perfil

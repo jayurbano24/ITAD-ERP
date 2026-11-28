@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3300 -H 127.0.0.1",
+    "dev:turbo": "next dev -p 3300 -H 127.0.0.1 --turbo",
+    "dev:clean": "npx --yes rimraf .next node_modules/.cache && next dev -p 3300 -H 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

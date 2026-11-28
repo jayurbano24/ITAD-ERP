@@ -2107,9 +2107,11 @@ export async function getSalesOrders(options?: {
       sales_rep:profiles!sales_orders_sales_rep_id_fkey(id, full_name),
       items:sales_order_items(
         serial_number,
+        asset_id,
+        line_status,
         unit_price,
         product_description,
-        asset:assets(serial_number, manufacturer, model)
+        asset:assets(serial_number, manufacturer, model, asset_type)
       )
     `)
     .order('created_at', { ascending: false })

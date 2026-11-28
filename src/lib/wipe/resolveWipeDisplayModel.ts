@@ -1,11 +1,5 @@
+import { normalizeAssetModel } from '@/lib/inventario/normalizeAssetIdentity'
 import { resolveTicketBrandModel } from '@/lib/tickets/parseBulkSerialPaste'
-
-const WIPE_MODEL_DISPLAY: Record<string, string> = {
-  'ThinkPad-T14 Gen-1': 'ThinkPad T14 Gen 1',
-  'ThinkPad-T14 Gen-2': 'ThinkPad T14 Gen 2',
-  'ThinkPad-P15 Gen-1': 'ThinkPad P15 Gen 1',
-  'Laptitude -5420': 'Latitude 5420',
-}
 
 const THINKPAD_GEN_SUGGESTIONS = [
   'ThinkPad T14 Gen 1',
@@ -43,7 +37,7 @@ export function resolveWipeDisplayModel(
 
   const mapped = resolveTicketBrandModel(make || 'LENOVO', mtm || '')
   if (mapped?.model) {
-    const display = WIPE_MODEL_DISPLAY[mapped.model] || mapped.model
+    const display = normalizeAssetModel(mapped.model, mapped.brand) || mapped.model
     const isMtm = /^20[A-Z0-9]{6,}/i.test(mtm || '')
     return { modelo: display, modeloMtm: isMtm && mtm !== display ? mtm : null }
   }

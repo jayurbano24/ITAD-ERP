@@ -14,6 +14,7 @@ type Props = {
     currentFilters: {
         grade?: string
         search?: string
+        serials?: string
         warehouse?: string
     }
 }
@@ -26,6 +27,7 @@ export default function ExcelExportButton({ warehouses, currentFilters }: Props)
         const params = new URLSearchParams()
         if (currentFilters.grade) params.set('grade', currentFilters.grade)
         if (currentFilters.search) params.set('search', currentFilters.search)
+        if (currentFilters.serials) params.set('serials', currentFilters.serials)
         if (selectedWarehouse) params.set('warehouse', selectedWarehouse)
 
         const url = `/dashboard/inventario/bodega/api/excel?${params.toString()}`
@@ -77,7 +79,12 @@ export default function ExcelExportButton({ warehouses, currentFilters }: Props)
                                 <p className="text-xs text-blue-200">
                                     Se exportará el inventario filtrado por:
                                     {currentFilters.grade ? <span className="block">• Grado: {currentFilters.grade}</span> : null}
-                                    {currentFilters.search ? <span className="block">• Búsqueda: &quot;{currentFilters.search}&quot;</span> : null}
+                                    {currentFilters.search ? (
+                                      <span className="block">• Modelo/lote: &quot;{currentFilters.search}&quot;</span>
+                                    ) : null}
+                                    {currentFilters.serials ? (
+                                      <span className="block">• Series: lista múltiple</span>
+                                    ) : null}
                                     {!currentFilters.grade && !currentFilters.search && <span className="block">• Sin filtros adicionales</span>}
                                 </p>
                             </div>

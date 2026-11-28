@@ -12,6 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import { Text } from '@/components/ui/Text'
 import DashboardDateFilters from './components/DashboardDateFilters'
+import GlobalSerialSearch from './components/GlobalSerialSearch'
 import { resolveDashboardDateRange } from '@/lib/dashboard/dashboardDateRange'
 
 export const dynamic = 'force-dynamic'
@@ -207,6 +208,13 @@ export default async function DashboardPage({
           to={dateRange.to}
           rangeLabel={dateRange.label}
         />
+
+        <div className="mb-8">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-2">
+            Búsqueda global de series
+          </p>
+          <GlobalSerialSearch variant="hero" />
+        </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-6 mb-8">

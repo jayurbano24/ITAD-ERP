@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { resolveCanonicalAssetType } from '@/lib/inventario/normalizeAssetIdentity'
 
 // =====================================================
 // INTERFACE: InventoryItem
@@ -202,7 +203,7 @@ export async function getInventoryMaster(): Promise<{
   for (const asset of assetsData || []) {
     const brand = asset.manufacturer || 'Sin Marca'
     const model = asset.model || 'Sin Modelo'
-    const type = asset.asset_type || 'Sin Tipo'
+    const type = resolveCanonicalAssetType(asset.asset_type, brand, model)
     const key = `${brand}|${model}|${type}`
 
     const batch = asset.batch_id ? batchesMap[asset.batch_id] : null

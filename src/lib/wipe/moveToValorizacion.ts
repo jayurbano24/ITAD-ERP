@@ -61,7 +61,7 @@ export async function moveAssetToValorizacion(
     .toString()
     .replace(/\s+/g, '')
     .toUpperCase()
-  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
   const certificateId =
     opts?.wipeCertificateId ||
     asset.wipe_certificate_id ||

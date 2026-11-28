@@ -66,7 +66,6 @@ function buildWarrantyPayloadFromQuotation(payload: QuotationPrintPayload): Warr
       manufacturer: item.manufacturer,
       model: item.model,
       serialNumber: '__________',
-      grade: item.grade,
     })),
     commentsDetail: payload.notes
       ? sanitizeTextForHelveticaPdf(

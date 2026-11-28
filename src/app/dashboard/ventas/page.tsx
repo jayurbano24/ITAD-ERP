@@ -8,6 +8,7 @@ import VentasMonthFilterForm from './VentasMonthFilterForm'
 import { resolveVentasExportDefaultRange } from '@/lib/ventas/salesExportDateRange'
 import { createClient } from '@/lib/supabase/server'
 import { computeSalesFiscalStats, formatMonthKeyLabel } from '@/lib/ventas/salesFiscalStats'
+import { countLaptopsSoldInOrders } from '@/lib/ventas/saleComputerCount'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,7 +63,8 @@ export default async function VentasPage({
   const stats = {
     totalOrders: orders?.length || 0,
     confirmedOrders: orders?.filter((o) => o.status === 'confirmed').length || 0,
-    draftOrders: orders?.filter((o) => o.status === 'draft').length || 0,
+    cancelledOrders: orders?.filter((o) => o.status === 'cancelled').length || 0,
+    laptopsSold: countLaptopsSoldInOrders(orders || []),
   }
 
   const periodLabel = PERIODS.find((p) => p.id === activePeriod)?.label || (month ? month : 'Período')

@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { allocateWarehouseTransferCorrelative } from '@/lib/inventario/nextWarehouseTransferCorrelative'
 import { NextResponse } from 'next/server'
 import { setSession } from '@/lib/supabase/session'
+import { WAREHOUSE_PENDING_WIPE, WAREHOUSE_REMARKETING } from '@/lib/inventario/warehouseCodes'
 
 export async function POST(request: Request) {
     try {
@@ -65,8 +66,11 @@ export async function POST(request: Request) {
             last_transfer_date: transferDate,
         }
         // Cotización/venta solo listan equipos en BOD-REM con status ready_for_sale (ver ventas/actions.ts).
-        if (destinationWarehouseCode === 'BOD-REM') {
+        if (destinationWarehouseCode === WAREHOUSE_REMARKETING) {
             assetUpdate.status = 'ready_for_sale'
+        }
+        if (destinationWarehouseCode === WAREHOUSE_PENDING_WIPE) {
+            assetUpdate.status = 'received'
         }
 
         // 3. Actualizar assets con fecha de traslado

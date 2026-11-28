@@ -1,3 +1,5 @@
+import { WAREHOUSE_PENDING_WIPE } from '@/lib/inventario/warehouseCodes'
+
 /** Resuelve en qué módulo/etapa está el equipo (bodega + status). */
 export function resolveAssetModuleLabel(
   warehouseCode: string | null | undefined,
@@ -33,6 +35,7 @@ export function resolveAssetModuleLabel(
   }
 
   if (code === 'BOD-REC') return 'Recepción'
+  if (code === WAREHOUSE_PENDING_WIPE) return 'Borrado · Pendiente'
   if (code === 'BOD-RPL') return 'Bodega de Remplazo · Reclamación'
   if (code === 'BOD-REM') {
     if (st === 'ready_for_sale') return 'Remarketing · Para venta'

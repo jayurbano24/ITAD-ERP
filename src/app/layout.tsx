@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Outfit, JetBrains_Mono } from 'next/font/google'
-import ThemeProvider from './providers/ThemeProvider'
-import { ToastProvider } from '@/context/ToastContext'
+import AppProviders from './providers/AppProviders'
 import './globals.css'
+
+const isDev = process.env.NODE_ENV === 'development'
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -36,12 +37,14 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" suppressHydrationWarning>
+      <head>
+        {isDev ? (
+          // eslint-disable-next-line @next/next/no-sync-scripts
+          <script src="/dev-chunk-recovery.js" />
+        ) : null}
+      </head>
       <body className={`${outfit.variable} ${jetbrainsMono.variable} font-sans antialiased`} suppressHydrationWarning>
-        <ThemeProvider>
-          <ToastProvider>
-            {children}
-          </ToastProvider>
-        </ThemeProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   )

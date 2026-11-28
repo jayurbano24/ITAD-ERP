@@ -2,6 +2,17 @@
 
 import { useState, useEffect } from 'react'
 import { Warehouse, X, ArrowRight, Truck } from 'lucide-react'
+import {
+  WAREHOUSE_DESTRUCTION,
+  WAREHOUSE_HARVESTING,
+  WAREHOUSE_LABELS,
+  WAREHOUSE_PENDING_WIPE,
+  WAREHOUSE_RECEIVING,
+  WAREHOUSE_REMARKETING,
+  WAREHOUSE_REPAIR,
+  WAREHOUSE_REPLACEMENT,
+  WAREHOUSE_VALUATION,
+} from '@/lib/inventario/warehouseCodes'
 
 type MoveItemsModalProps = {
     isOpen: boolean
@@ -20,12 +31,14 @@ function destinationAlreadyHasAllAssets(
 }
 
 const WAREHOUSES = [
-    { code: 'BOD-REC', name: 'Bodega Recepción' },
-    { code: 'BOD-REM', name: 'Bodega Remarketing' },
-    { code: 'BOD-REP', name: 'Por Reparación' },
-    { code: 'BOD-VAL', name: 'Bodega Valorización' },
-    { code: 'BOD-HARV', name: 'Bodega Hardvesting' },
-    { code: 'BOD-DES', name: 'Bodega Destrucción' }
+    { code: WAREHOUSE_RECEIVING, name: WAREHOUSE_LABELS[WAREHOUSE_RECEIVING] },
+    { code: WAREHOUSE_PENDING_WIPE, name: WAREHOUSE_LABELS[WAREHOUSE_PENDING_WIPE] },
+    { code: WAREHOUSE_REPAIR, name: WAREHOUSE_LABELS[WAREHOUSE_REPAIR] },
+    { code: WAREHOUSE_REMARKETING, name: WAREHOUSE_LABELS[WAREHOUSE_REMARKETING] },
+    { code: WAREHOUSE_REPLACEMENT, name: WAREHOUSE_LABELS[WAREHOUSE_REPLACEMENT] },
+    { code: WAREHOUSE_VALUATION, name: WAREHOUSE_LABELS[WAREHOUSE_VALUATION] },
+    { code: WAREHOUSE_HARVESTING, name: WAREHOUSE_LABELS[WAREHOUSE_HARVESTING] },
+    { code: WAREHOUSE_DESTRUCTION, name: WAREHOUSE_LABELS[WAREHOUSE_DESTRUCTION] },
 ]
 
 export default function MoveItemsModal({ isOpen, onClose, selectedAssets, currentWarehouseCode, onMoveSuccess }: MoveItemsModalProps) {
@@ -139,32 +152,44 @@ export default function MoveItemsModal({ isOpen, onClose, selectedAssets, curren
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-            <div className="bg-surface-900 border border-surface-800 rounded-2xl w-full max-w-lg shadow-2xl p-6">
-                <div className="flex justify-between items-start mb-6">
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-indigo-500/20 rounded-xl">
-                            <Truck className="w-6 h-6 text-indigo-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm">
+            <div className="bg-surface-900 border border-surface-800 rounded-xl w-full max-w-md shadow-2xl max-h-[min(90vh,640px)] flex flex-col">
+                <div className="flex justify-between items-center gap-2 px-4 py-3 border-b border-surface-800 shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <div className="p-1.5 bg-indigo-500/20 rounded-lg shrink-0">
+                            <Truck className="w-4 h-4 text-indigo-400" />
                         </div>
-                        <div>
-                            <h3 className="text-xl font-bold text-white">Traslado de Bodega</h3>
-                            <p className="text-surface-400 text-sm">Mover {selectedAssets.length} equipos seleccionados</p>
+                        <div className="min-w-0">
+                            <h3 className="text-base font-semibold text-white truncate">Traslado de Bodega</h3>
+                            <p className="text-surface-500 text-xs">
+                                {selectedAssets.length === 1
+                                    ? '1 equipo seleccionado'
+                                    : `${selectedAssets.length} equipos seleccionados`}
+                            </p>
                         </div>
                     </div>
-                    <button onClick={onClose} className="text-surface-400 hover:text-white transition-colors">
-                        <X className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="text-surface-400 hover:text-white transition-colors p-1 rounded-md"
+                        aria-label="Cerrar"
+                    >
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
 
-                <div className="space-y-4">
+                <div className="px-4 py-3 space-y-3 overflow-y-auto flex-1 min-h-0">
                     {/* Lista de Software/Hardware/Series a mover */}
-                    <div className="bg-surface-950/50 rounded-xl p-3 border border-surface-800/50 max-h-32 overflow-y-auto">
-                        <p className="text-xs font-semibold uppercase text-surface-500 mb-2 sticky top-0 bg-surface-950/50 backdrop-blur-sm -mx-3 -mt-3 p-2 border-b border-surface-800/50">
-                            Equipos seleccionados ({selectedAssets.length})
+                    <div className="rounded-lg border border-surface-800/50 bg-surface-950/50 px-2.5 py-2 max-h-20 overflow-y-auto">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-surface-500 mb-1.5">
+                            Series ({selectedAssets.length})
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                            {selectedAssets.map(asset => (
-                                <span key={asset.id} className="inline-flex items-center px-2 py-1 rounded-md bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-mono">
+                        <div className="flex flex-wrap gap-1">
+                            {selectedAssets.map((asset) => (
+                                <span
+                                    key={asset.id}
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[11px] font-mono"
+                                >
                                     {asset.serial_number || 'S/N'}
                                 </span>
                             ))}
@@ -172,66 +197,69 @@ export default function MoveItemsModal({ isOpen, onClose, selectedAssets, curren
                     </div>
 
                     {allSelectedAlreadyInRemarketing && (
-                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-200">
-                            Estos equipos ya están en <strong>Bodega Remarketing</strong>. Si necesita
-                            enviarlos desde Valorización, abra{' '}
-                            <strong>Inventario → Bodega Valorización (BOD-VAL)</strong>, selecciónelos y
-                            elija destino Remarketing.
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-200">
+                            Ya están en <strong>Remarketing</strong>. Para enviar desde valorización, use{' '}
+                            <strong>BOD-VAL</strong> y destino Remarketing.
                         </div>
                     )}
 
                     <div>
-                        <label className="block text-xs font-semibold uppercase text-surface-400 mb-2">Bodega Destino</label>
-                        <div className="grid grid-cols-1 gap-2">
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-surface-500 mb-1.5">
+                            Bodega destino
+                        </label>
+                        <div className="grid grid-cols-2 gap-1.5">
                             {availableWarehouses.map((wh) => (
                                 <label
                                     key={wh.code}
                                     className={`
-                    flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all
+                    flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border cursor-pointer transition-all
                     ${destination === wh.code
                                             ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-300'
                                             : 'bg-surface-950 border-surface-800 text-surface-400 hover:bg-surface-800'
                                         }
                   `}
                                 >
-                                    <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1.5 min-w-0">
                                         <input
                                             type="radio"
                                             name="destination"
                                             value={wh.code}
                                             checked={destination === wh.code}
                                             onChange={(e) => setDestination(e.target.value)}
-                                            className="hidden"
+                                            className="sr-only"
                                         />
-                                        <Warehouse className="w-4 h-4" />
-                                        <span className="font-medium text-sm">{wh.name}</span>
+                                        <Warehouse className="w-3 h-3 shrink-0" />
+                                        <span className="font-medium text-xs leading-tight truncate">{wh.name}</span>
                                     </div>
-                                    {destination === wh.code && <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>}
+                                    {destination === wh.code && (
+                                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" aria-hidden />
+                                    )}
                                 </label>
                             ))}
                         </div>
                         {destination === 'BOD-REP' && (
-                            <p className="mt-2 text-[11px] text-amber-300/90">
-                                Se crearán órdenes de servicio abiertas para que los equipos aparezcan en Diagnóstico.
+                            <p className="mt-1.5 text-[10px] text-amber-300/90 leading-snug">
+                                Se crearán OS abiertas en Diagnóstico.
                             </p>
                         )}
                     </div>
 
                     <div>
-                        <label className="block text-xs font-semibold uppercase text-surface-400 mb-2">
-                            Motivo del Traslado (Opcional)
+                        <label className="block text-[10px] font-semibold uppercase tracking-wide text-surface-500 mb-1.5">
+                            Motivo (opcional)
                         </label>
                         <textarea
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
-                            className="w-full bg-surface-950 border border-surface-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500 min-h-[80px]"
-                            placeholder="Ej. Clasificación finalizada, enviado a destrucción..."
+                            rows={2}
+                            className="w-full bg-surface-950 border border-surface-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 resize-none"
+                            placeholder="Ej. Clasificación finalizada…"
                         />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-2">
                         <div>
-                            <label className="block text-xs font-semibold uppercase text-surface-400 mb-2">
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-surface-500 mb-1.5">
                                 Correlativo
                             </label>
                             <div className="relative">
@@ -240,51 +268,51 @@ export default function MoveItemsModal({ isOpen, onClose, selectedAssets, curren
                                     value={correlative}
                                     readOnly
                                     disabled
-                                    className="w-full bg-surface-900 border border-surface-700/50 rounded-xl p-3 text-sm text-surface-400 font-mono cursor-not-allowed focus:outline-none"
-                                    placeholder="Generando..."
+                                    className="w-full bg-surface-900 border border-surface-700/50 rounded-lg px-2.5 py-1.5 text-xs text-surface-400 font-mono cursor-not-allowed focus:outline-none"
+                                    placeholder="…"
                                 />
                                 {fetchingCorrelative && (
-                                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                        <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+                                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                                        <div className="w-3 h-3 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
                                     </div>
                                 )}
                             </div>
                         </div>
                         <div>
-                            <label className="block text-xs font-semibold uppercase text-surface-400 mb-2">
-                                Fecha de Traslado
+                            <label className="block text-[10px] font-semibold uppercase tracking-wide text-surface-500 mb-1.5">
+                                Fecha
                             </label>
                             <input
                                 type="datetime-local"
                                 value={transferDate}
                                 onChange={(e) => setTransferDate(e.target.value)}
-                                className="w-full bg-surface-950 border border-surface-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-indigo-500"
+                                className="w-full bg-surface-950 border border-surface-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"
                             />
                         </div>
                     </div>
+                </div>
 
-
-
-                    <div className="flex gap-3 mt-6 pt-6 border-t border-surface-800">
-                        <button
-                            onClick={onClose}
-                            className="flex-1 px-4 py-2 bg-surface-800 hover:bg-surface-700 text-white rounded-xl text-sm font-medium transition-colors"
-                        >
-                            Cancelar
-                        </button>
-                        <button
-                            onClick={handleMove}
-                            disabled={loading || !destination}
-                            className="flex-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
-                        >
-                            {loading ? 'Procesando...' : (
-                                <>
-                                    <span>Confirmar Traslado</span>
-                                    <ArrowRight className="w-4 h-4" />
-                                </>
-                            )}
-                        </button>
-                    </div>
+                <div className="flex gap-2 px-4 py-3 border-t border-surface-800 shrink-0">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="flex-1 px-3 py-1.5 bg-surface-800 hover:bg-surface-700 text-white rounded-lg text-xs font-medium transition-colors"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleMove}
+                        disabled={loading || !destination}
+                        className="flex-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-1.5"
+                    >
+                        {loading ? 'Procesando…' : (
+                            <>
+                                <span>Confirmar</span>
+                                <ArrowRight className="w-3.5 h-3.5" />
+                            </>
+                        )}
+                    </button>
                 </div>
             </div>
         </div>

@@ -83,6 +83,7 @@ export const menuItems: MenuItem[] = [
       { label: 'Bodega Remarketing', href: '/dashboard/inventario/bodega?warehouse=BOD-REM', icon: PackagePlus },
       { label: 'Equipos comprados', href: '/dashboard/inventario/bodega?warehouse=BOD-REM&tab=comprados', icon: ShoppingCart },
       { label: 'Bodega Valorización', href: '/dashboard/inventario/bodega?warehouse=BOD-VAL', icon: Calculator },
+      { label: 'Pendiente de Borrar', href: '/dashboard/inventario/bodega?warehouse=BOD-PWB', icon: ShieldCheck },
       { label: 'Bodega Hardvesting', href: '/dashboard/inventario/bodega?warehouse=BOD-HARV', icon: Wrench },
       { label: 'Bodega Destrucción', href: '/dashboard/inventario/bodega?warehouse=BOD-DES', icon: Trash2 },
       { label: 'Historial Salidas', href: '/dashboard/inventario/bodega/despachos', icon: Truck },

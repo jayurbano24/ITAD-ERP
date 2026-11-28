@@ -280,7 +280,6 @@ export default async function VentaDetallePage({ params, searchParams }: PagePro
                 .filter(Boolean)
                 .join(' ')
                 .trim(),
-              condition_grade: i.condition_grade || i.asset?.condition_grade || null,
             }))}
           />
           <div className="overflow-x-auto">
@@ -289,7 +288,6 @@ export default async function VentaDetallePage({ params, searchParams }: PagePro
                 <tr className="bg-gray-50 dark:bg-surface-850 text-[10px] font-black uppercase tracking-widest text-gray-500">
                   <th className="text-left px-4 py-3">Serie</th>
                   <th className="text-left px-4 py-3">Marca / Modelo</th>
-                  <th className="text-left px-4 py-3">Condición</th>
                   <th className="text-right px-4 py-3">Precio</th>
                   <th className="text-left px-4 py-3">Garantía hasta</th>
                 </tr>
@@ -320,7 +318,6 @@ export default async function VentaDetallePage({ params, searchParams }: PagePro
                     <td className="px-4 py-3 font-bold text-gray-900 dark:text-white">
                       {(item.asset?.manufacturer || '') + ' ' + (item.asset?.model || item.product_description || '')}
                     </td>
-                    <td className="px-4 py-3 text-gray-500">{item.condition_grade || '—'}</td>
                     <td className="px-4 py-3 text-right font-black tabular-nums">
                       Q{Number(item.unit_price || 0).toLocaleString('es-GT', { minimumFractionDigits: 2 })}
                     </td>

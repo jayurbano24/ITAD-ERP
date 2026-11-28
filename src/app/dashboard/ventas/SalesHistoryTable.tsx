@@ -23,6 +23,7 @@ import type { SaleExchangeRecord, SaleSerialSearchHint } from './actions'
 import VoidSaleButton from './VoidSaleButton'
 import SaleRowPostSaleActions from './SaleRowPostSaleActions'
 import { getSaleCancellationReason } from '@/lib/sales/saleCancellationReason'
+import { countSaleComputersInOrder } from '@/lib/ventas/saleComputerCount'
 
 export type SalesHistoryOrder = {
   id: string
@@ -51,11 +52,14 @@ export type SalesHistoryOrder = {
   sales_rep?: { full_name?: string | null } | null
   items?: Array<{
     serial_number?: string | null
+    asset_id?: string | null
+    line_status?: string | null
     product_description?: string | null
     asset?: {
       serial_number?: string | null
       manufacturer?: string | null
       model?: string | null
+      asset_type?: string | null
     } | null
   }> | null
   sale_exchanges?: SaleExchangeRecord[]
@@ -91,7 +95,12 @@ const statusBadgeStyles: Record<string, string> = {
   refunded: 'bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 border-red-200 dark:border-red-500/30',
 }
 
-type ColumnId = 'cliente' | 'invoice' | 'sat' | 'canal' | 'total' | 'estado' | 'fecha'
+type ColumnId = 'cliente' | 'invoice' | 'sat' | 'canal' | 'cantidad' | 'total' | 'estado' | 'fecha'
+
+function formatCantidadEquipos(order: SalesHistoryOrder): string {
+  const n = countSaleComputersInOrder(order.items)
+  return n === 1 ? '1 equipo' : `${n} equipos`
+}
 
 function formatInvoiceLabel(invoiceNumber?: string | null): string {
   const v = (invoiceNumber || '').trim()
@@ -133,6 +142,8 @@ function getColumnValue(order: SalesHistoryOrder, columnId: ColumnId): string {
       return formatSatInvoiceLabel(order.sat_invoice_number)
     case 'canal':
       return channelInfo.channel || EMPTY
+    case 'cantidad':
+      return formatCantidadEquipos(order)
     case 'total':
       return `Q${Number(order.total_amount || 0).toLocaleString('es-GT', {
         minimumFractionDigits: 2,
@@ -239,6 +250,11 @@ export default function SalesHistoryTable({
           const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
           return dir === 'asc' ? diff : -diff
         }
+        if (columnId === 'cantidad') {
+          const diff =
+            countSaleComputersInOrder(a.items) - countSaleComputersInOrder(b.items)
+          return dir === 'asc' ? diff : -diff
+        }
         const va = getColumnValue(a, columnId)
         const vb = getColumnValue(b, columnId)
         const cmp = va.localeCompare(vb, 'es', { numeric: true, sensitivity: 'base' })
@@ -342,6 +358,7 @@ export default function SalesHistoryTable({
       invoice: collectOptions(mergedOrders, 'invoice'),
       sat: collectOptions(mergedOrders, 'sat'),
       canal: collectOptions(mergedOrders, 'canal'),
+      cantidad: collectOptions(mergedOrders, 'cantidad'),
       total: collectOptions(mergedOrders, 'total'),
       estado: collectOptions(mergedOrders, 'estado'),
       fecha: collectOptions(mergedOrders, 'fecha'),
@@ -546,7 +563,10 @@ export default function SalesHistoryTable({
                               </p>
                             ) : null}
                           </Link>
-                          <div className="shrink-0">
+                          <div className="shrink-0 flex flex-col items-end gap-1">
+                            <span className="rounded-md bg-slate-100 dark:bg-surface-800 px-2 py-0.5 text-[10px] font-black text-gray-800 dark:text-white tabular-nums">
+                              {countSaleComputersInOrder(order.items)} PC
+                            </span>
                             <SaleTotalEditCell
                               orderId={order.id}
                               value={order.total_amount}
@@ -729,6 +749,17 @@ export default function SalesHistoryTable({
                     onSort={(dir) => handleSort('canal', dir)}
                   />
                 </th>
+                <th className="relative text-center px-2 py-2 text-gray-500 dark:text-surface-400 text-[10px] font-bold uppercase tracking-widest w-[72px]">
+                  <ExcelColumnFilter
+                    label="Cant."
+                    options={options.cantidad}
+                    selected={columnFilters.cantidad ?? null}
+                    onChange={(next) => setColumnFilter('cantidad', next)}
+                    sortDir={sort?.columnId === 'cantidad' ? sort.dir : null}
+                    onSort={(dir) => handleSort('cantidad', dir)}
+                    align="center"
+                  />
+                </th>
                 <th className="relative text-right px-3 py-2 text-gray-500 dark:text-surface-400 text-[10px] font-bold uppercase tracking-widest">
                   <div className="inline-flex justify-end w-full">
                     <ExcelColumnFilter
@@ -773,7 +804,7 @@ export default function SalesHistoryTable({
             <tbody className="divide-y divide-gray-100 dark:divide-surface-800 bg-white dark:bg-surface-900 align-top">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-3 py-10 text-center">
+                  <td colSpan={11} className="px-3 py-10 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <ShoppingCart className="w-8 h-8 text-gray-300 dark:text-surface-700" />
                       <p className="text-gray-600 dark:text-surface-400 font-bold text-sm">
@@ -886,6 +917,14 @@ export default function SalesHistoryTable({
                           </p>
                         )}
                       </td>
+                      <td className="px-2 py-2 text-center tabular-nums">
+                        <span
+                          className="inline-flex min-w-[1.75rem] justify-center rounded-md bg-slate-100 dark:bg-surface-800 px-2 py-0.5 text-[11px] font-black text-gray-900 dark:text-white"
+                          title="Equipos con serie en la factura"
+                        >
+                          {countSaleComputersInOrder(order.items)}
+                        </span>
+                      </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         <SaleTotalEditCell
                           orderId={order.id}
@@ -959,7 +998,7 @@ export default function SalesHistoryTable({
                     className="h-11 border-b border-gray-50/80 dark:border-surface-800/60"
                     aria-hidden
                   >
-                    <td colSpan={10} className="h-11" />
+                    <td colSpan={11} className="h-11" />
                   </tr>
                 ))}
             </tbody>

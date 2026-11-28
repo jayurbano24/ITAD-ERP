@@ -10,6 +10,7 @@ import {
 import { isPurchasedAsset } from '@/lib/wipe/isPurchasedAsset'
 import { formatBodegaDate } from '@/lib/formatBodegaDate'
 import WarehouseAssetTable from './components/WarehouseAssetTable'
+import BodegaFilterBar from './components/BodegaFilterBar'
 import ExcelExportButton from './components/ExcelExportButton'
 import RemarketingTabs, { type RemarketingTab } from './components/RemarketingTabs'
 import RepairStageTabs from './components/RepairStageTabs'
@@ -20,11 +21,30 @@ import {
   countDistinctProjects,
 } from '@/lib/inventario/remarketingProjectSummary'
 import { resolveAssetHardwareSpecs } from '@/lib/inventario/resolveAssetHardwareSpecs'
+import {
+  WAREHOUSE_DISPLAY_ORDER,
+  WAREHOUSE_LABELS,
+  WAREHOUSE_PENDING_WIPE,
+} from '@/lib/inventario/warehouseCodes'
+import {
+  assetMatchesSerialFilter,
+  parseSerialFilterList,
+  rowMatchesSerialFilter,
+} from '@/lib/inventario/bodegaSerialSearch'
+
+/** Cola de borrado: misma lógica que /dashboard/borrado (no exige bodega BOD-PWB). */
+function isPendingWipeQueueAsset(asset: WarehouseAsset) {
+  if (['sold', 'destroyed', 'scrapped'].includes(asset.status)) return false
+  if (asset.status === 'wiped' || asset.wipe_status === 'wiped') return false
+  return asset.status === 'received' || asset.status === 'wiping'
+}
 
 type WarehouseFilterParams = {
   grade?: string
   warehouse?: string
   search?: string
+  /** Varias series (texto pegado o separado por comas) */
+  serials?: string
   tab?: string
 }
 
@@ -140,10 +160,13 @@ export default async function BodegaPage({
     grade: gradeFilter,
     warehouse: warehouseFilter,
     search: searchTerm,
+    serials: serialsRaw,
     tab: tabParam,
   } = searchParams
+  const serialTokens = parseSerialFilterList(serialsRaw)
   const isRemarketing = warehouseFilter === 'BOD-REM'
   const isRepairWarehouse = warehouseFilter === 'BOD-REP'
+  const isPendingWipeView = warehouseFilter === WAREHOUSE_PENDING_WIPE
   const remTab: RemarketingTab =
     tabParam === 'comprados'
       ? 'comprados'
@@ -183,26 +206,31 @@ export default async function BodegaPage({
   const remProcessedCount = remAssets.filter((a) => !isPurchasedAsset(a)).length
   const remProjectCount = countDistinctProjects(remAssets)
 
-  const matchesRemarketingSearch = (asset: WarehouseAsset) => {
-    if (!searchTerm) return true
+  const matchesTextSearch = (asset: WarehouseAsset) => {
+    if (!searchTerm?.trim()) return true
     const searchLower = searchTerm.toLowerCase()
     return [
-      asset.serial_number,
       asset.manufacturer,
       asset.model,
       asset.ticket_code,
       asset.batch_code,
       asset.batch_location,
+      asset.order_code,
     ]
       .filter(Boolean)
       .some((value) => value!.toLowerCase().includes(searchLower))
   }
 
+  const matchesWarehouseFilters = (asset: WarehouseAsset) =>
+    assetMatchesSerialFilter(asset, serialTokens) && matchesTextSearch(asset)
+
   const filteredAssets = allAssets.filter((asset) => {
     if (gradeFilter && asset.condition_grade !== gradeFilter) {
       return false
     }
-    if (warehouseFilter && asset.warehouse_code !== warehouseFilter) {
+    if (isPendingWipeView) {
+      if (!isPendingWipeQueueAsset(asset)) return false
+    } else if (warehouseFilter && asset.warehouse_code !== warehouseFilter) {
       return false
     }
     if (isRemarketing) {
@@ -212,14 +240,14 @@ export default async function BodegaPage({
       if (remTab === 'procesados' && purchased) return false
       // 'venta': muestra todos los disponibles en BOD-REM (comprados + procesados)
     }
-    if (!matchesRemarketingSearch(asset)) return false
+    if (!matchesWarehouseFilters(asset)) return false
     return true
   })
 
   const projectTabAssets = isRemarketing
     ? remAssets.filter((asset) => {
         if (gradeFilter && asset.condition_grade !== gradeFilter) return false
-        return matchesRemarketingSearch(asset)
+        return matchesWarehouseFilters(asset)
       })
     : []
 
@@ -248,20 +276,28 @@ export default async function BodegaPage({
     }
   })
 
-  const assetsByWarehouse = enrichedAssets.reduce((acc, asset) => {
-    const key = asset.warehouse_code || 'SIN_BODEGA'
-    if (!acc[key]) {
-      acc[key] = {
-        code: asset.warehouse_code,
-        name: asset.warehouse_name,
-        assets: [] as WarehouseAssetRow[]
+  const assetsByWarehouse = isPendingWipeView
+    ? {
+        [WAREHOUSE_PENDING_WIPE]: {
+          code: WAREHOUSE_PENDING_WIPE,
+          name: WAREHOUSE_LABELS[WAREHOUSE_PENDING_WIPE],
+          assets: enrichedAssets,
+        },
       }
-    }
-    acc[key].assets.push(asset)
-    return acc
-  }, {} as Record<string, { code: string | null; name: string | null; assets: WarehouseAssetRow[] }>)
+    : enrichedAssets.reduce((acc, asset) => {
+        const key = asset.warehouse_code || 'SIN_BODEGA'
+        if (!acc[key]) {
+          acc[key] = {
+            code: asset.warehouse_code,
+            name: asset.warehouse_name,
+            assets: [] as WarehouseAssetRow[],
+          }
+        }
+        acc[key].assets.push(asset)
+        return acc
+      }, {} as Record<string, { code: string | null; name: string | null; assets: WarehouseAssetRow[] }>)
 
-  const warehouseOrder = ['BOD-REC', 'BOD-REP', 'BOD-RPL', 'BOD-REM', 'BOD-VAL', 'BOD-HARV', 'BOD-DES']
+  const warehouseOrder = WAREHOUSE_DISPLAY_ORDER
   const warehouseSections: WarehouseSection[] = Object.entries(assetsByWarehouse)
     .map(([key, warehouse]) => {
       const warehouseInfo = warehouses.find((w) => w.code === warehouse.code)
@@ -282,17 +318,23 @@ export default async function BodegaPage({
       return (a.code || '').localeCompare(b.code || '')
     })
 
+  if (
+    warehouseFilter &&
+    !warehouseSections.some((section) => section.code === warehouseFilter)
+  ) {
+    const whMeta = warehouses.find((w) => w.code === warehouseFilter)
+    warehouseSections.push({
+      key: warehouseFilter,
+      code: warehouseFilter,
+      name: whMeta?.name || WAREHOUSE_LABELS[warehouseFilter] || warehouseFilter,
+      status: whMeta?.status || 'activa',
+      assets: [],
+    })
+  }
+
   const isGeneralInventory = !warehouseFilter
 
-  const warehouseNameMap: Record<string, string> = {
-    'BOD-REC': 'Bodega Recepción',
-    'BOD-REP': 'Por Reparación',
-    'BOD-RPL': 'Bodega de Remplazo',
-    'BOD-REM': 'Bodega Remarketing',
-    'BOD-VAL': 'Bodega Valorización',
-    'BOD-HARV': 'Bodega Hardvesting',
-    'BOD-DES': 'Bodega Destrucción',
-  }
+  const warehouseNameMap: Record<string, string> = { ...WAREHOUSE_LABELS }
 
   const warehouseSummary = warehouseSections.map((s) => ({
     code: s.code || 'SIN',
@@ -303,9 +345,10 @@ export default async function BodegaPage({
   const repairRowsForTab =
     repairBoard?.rows.filter((row) => {
       if (row.stage !== repairTab) return false
-      if (!searchTerm) return true
+      if (!rowMatchesSerialFilter(row.serial, serialTokens)) return false
+      if (!searchTerm?.trim()) return true
       const q = searchTerm.toLowerCase()
-      return [row.serial, row.manufacturer, row.model, row.workOrderNumber]
+      return [row.manufacturer, row.model, row.workOrderNumber]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
     }) ?? []
@@ -320,12 +363,13 @@ export default async function BodegaPage({
     ? 'TODAS'
     : headerWarehouse?.code || warehouseFilter || 'BODEGA'
 
-  const isFilterActive = Boolean(gradeFilter || searchTerm)
+  const isFilterActive = Boolean(gradeFilter || searchTerm || serialTokens.length > 0)
 
   const excelParams = new URLSearchParams()
   if (gradeFilter) excelParams.set('grade', gradeFilter)
   if (warehouseFilter) excelParams.set('warehouse', warehouseFilter)
   if (searchTerm) excelParams.set('search', searchTerm)
+  if (serialsRaw) excelParams.set('serials', serialsRaw)
 
   const excelHref = `/dashboard/inventario/bodega/api/excel${excelParams.toString() ? `?${excelParams.toString()}` : ''}`
 
@@ -357,9 +401,11 @@ export default async function BodegaPage({
                     ? `${repairBoard?.rows.length ?? 0} equipos en flujo de reparación`
                     : isRemarketing
                       ? `${remForSaleCount} disponibles para venta · ${remPurchasedCount} comprados · ${remProcessedCount} procesados`
-                      : isGeneralInventory
-                        ? `${filteredAssets.length} equipos en todas las bodegas`
-                        : `${filteredAssets.length} equipos en almacenamiento`}
+                      : isPendingWipeView
+                        ? `${filteredAssets.length} en cola de borrado (pueden estar en cualquier bodega)`
+                        : isGeneralInventory
+                          ? `${filteredAssets.length} equipos en todas las bodegas`
+                          : `${filteredAssets.length} equipos en almacenamiento`}
                 </span>
               </div>
             </div>
@@ -370,10 +416,27 @@ export default async function BodegaPage({
           currentFilters={{
             grade: gradeFilter,
             search: searchTerm,
+            serials: serialsRaw,
             warehouse: warehouseFilter
           }}
         />
       </div>
+
+      <BodegaFilterBar
+        gradeFilter={gradeFilter}
+        warehouseFilter={warehouseFilter}
+        searchTerm={searchTerm}
+        serialsFilter={serialsRaw}
+        isGeneralInventory={isGeneralInventory}
+        isRemarketing={isRemarketing}
+        isRepairWarehouse={isRepairWarehouse}
+        remTab={remTab}
+        repairTab={repairTab}
+        warehouses={warehouses}
+        gradeOptions={gradeOptions}
+        gradeLabels={gradeLabels}
+        isFilterActive={isFilterActive}
+      />
 
       {isGeneralInventory && warehouseSummary.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -413,131 +476,29 @@ export default async function BodegaPage({
       )}
 
       {isRepairWarehouse && repairBoard && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <RepairStageTabs
             activeTab={repairTab}
             counts={repairBoard.counts}
             search={searchTerm}
           />
+        </div>
+      )}
+
+      {remTab !== 'proyectos' && (
+        <WarehouseAssetTable sections={warehouseSections} unified={isGeneralInventory} />
+      )}
+
+      {isRepairWarehouse && repairBoard && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 pl-1">
+            Flujo por etapa · {repairTab.replace('_', ' ')}
+          </p>
           <RepairStageBoard rows={repairRowsForTab} stage={repairTab} />
         </div>
       )}
 
-      <form
-        className="bg-gray-50 dark:bg-[#1a1f2e] border border-gray-200 dark:border-gray-700 rounded-3xl p-6 grid grid-cols-1 md:grid-cols-4 gap-6 shadow-sm transition-all"
-        method="get"
-      >
-        <div className="flex flex-col gap-2.5">
-          <label className="text-gray-700 dark:text-gray-300 text-[10px] font-bold uppercase tracking-widest pl-1">
-            Clasificación
-          </label>
-          <div className="relative group opacity-60 cursor-not-allowed">
-            <input type="hidden" name="grade" value={gradeFilter || ''} />
-            <select
-              name="grade_disabled"
-              defaultValue={gradeFilter}
-              disabled
-              className="w-full bg-white dark:bg-[#0f1419] border-2 border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3 text-sm font-bold text-gray-900 dark:text-white appearance-none cursor-not-allowed"
-            >
-              <option value="">Todas las clasificaciones</option>
-              {gradeOptions.map((grade) => (
-                <option key={grade} value={grade}>
-                  {grade} - {gradeLabels[grade]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          <label className="text-gray-700 dark:text-gray-300 text-[10px] font-bold uppercase tracking-widest pl-1">
-            Ubicación
-          </label>
-          {isGeneralInventory ? (
-            <div className="relative group">
-              <select
-                name="warehouse"
-                defaultValue={warehouseFilter || ''}
-                className="w-full bg-white dark:bg-[#0f1419] border-2 border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3 text-sm font-bold text-gray-900 dark:text-white appearance-none"
-              >
-                <option value="">Todas las bodegas</option>
-                {warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.code}>
-                    {warehouse.code} - {warehouse.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="relative group opacity-60 cursor-not-allowed">
-              <input type="hidden" name="warehouse" value={warehouseFilter || ''} />
-              {isRemarketing && <input type="hidden" name="tab" value={remTab} />}
-              {isRepairWarehouse && <input type="hidden" name="tab" value={repairTab} />}
-              <select
-                name="warehouse_disabled"
-                defaultValue={warehouseFilter}
-                disabled
-                className="w-full bg-white dark:bg-[#0f1419] border-2 border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3 text-sm font-bold text-gray-900 dark:text-white appearance-none cursor-not-allowed"
-              >
-                <option value="">Todas las bodegas</option>
-                {warehouses.map((warehouse) => (
-                  <option key={warehouse.id} value={warehouse.code}>
-                    {warehouse.code} - {warehouse.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col gap-2.5 md:col-span-1">
-          <label className="text-gray-700 dark:text-gray-300 text-[10px] font-bold uppercase tracking-widest pl-1">
-            Buscar serie, modelo o lote
-          </label>
-          <div className="relative group">
-            <input
-              type="search"
-              name="search"
-              defaultValue={searchTerm}
-              placeholder="Ej. PF3ADJ1H o serie completa"
-              className="w-full bg-white dark:bg-[#0f1419] border-2 border-gray-100 dark:border-gray-800 rounded-2xl px-4 py-3 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500/50 transition-all"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 h-[46px] mt-auto">
-          <button
-            type="submit"
-            className="flex-1 bg-indigo-600 h-full rounded-2xl text-[10px] font-black uppercase tracking-widest text-white hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-500/20 active:scale-95"
-          >
-            Aplicar filtros
-          </button>
-          {isFilterActive && (
-            <Link
-              href={`/dashboard/inventario/bodega${
-                warehouseFilter
-                  ? `?warehouse=${warehouseFilter}${
-                      isRemarketing
-                        ? `&tab=${remTab}`
-                        : isRepairWarehouse
-                          ? `&tab=${repairTab}`
-                          : ''
-                    }`
-                  : ''
-              }`}
-              className="px-6 h-full flex items-center rounded-2xl border-2 border-gray-100 dark:border-gray-800 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
-            >
-              Limpiar
-            </Link>
-          )}
-        </div>
-      </form>
-
-      {!isRepairWarehouse && remTab !== 'proyectos' && (
-        <WarehouseAssetTable sections={warehouseSections} unified={isGeneralInventory} />
-      )}
-
-      {!isRepairWarehouse &&
+      {isRemarketing &&
         (remTab === 'proyectos' ? projectCostRows.length === 0 : filteredAssets.length === 0) && (
         <div className="bg-gray-50 dark:bg-[#1a1f2e] border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-[3rem] p-20 text-center">
           <div className="w-24 h-24 bg-white dark:bg-[#0f1419] rounded-[2.5rem] flex items-center justify-center mx-auto mb-6 shadow-sm border border-gray-100 dark:border-gray-800">

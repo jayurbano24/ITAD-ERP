@@ -1,11 +1,29 @@
 'use client'
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { FAILURE_TYPES } from '../constants'
 import type { LucideIcon } from 'lucide-react'
-import { Radar, ShieldCheck, Trash2, Wrench, Loader2, Package, Search, Plus, CheckCircle, AlertTriangle, X, Zap, ChevronRight, ChevronDown, Settings } from 'lucide-react'
+import {
+  Radar,
+  ShieldCheck,
+  Trash2,
+  Wrench,
+  Loader2,
+  Package,
+  Search,
+  Plus,
+  CheckCircle,
+  AlertTriangle,
+  X,
+  Zap,
+  ChevronRight,
+  ChevronDown,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react'
 import { Text } from '@/components/ui/Text'
 import type { WorkOrder } from '../actions'
 import {
@@ -179,11 +197,16 @@ const repairLevelMap: Record<string, string> = {
 
 export default function TallerStageDashboard({ workOrders }: { workOrders: WorkOrder[] }) {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
 
   // State
   const [activeTab, setActiveTab] = useState<StageTab['key']>('diagnostico')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [ordersSidebarOpen, setOrdersSidebarOpen] = useState(true)
+  const [orderSearchQuery, setOrderSearchQuery] = useState('')
+  const [orderBrandFilter, setOrderBrandFilter] = useState('')
+  const [orderModelFilter, setOrderModelFilter] = useState('')
   const [selectedFailure, setSelectedFailure] = useState('')
   const [selectedRepairMode, setSelectedRepairMode] = useState(repairModes[0])
   const [selectedRepairOption, setSelectedRepairOption] = useState(repairOptions[0])
@@ -299,6 +322,17 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
     setPartRequestSuccess(null)
     setDraftRequestedParts([])
   }
+
+  useEffect(() => {
+    const woId = searchParams.get('wo')
+    if (!woId) return
+    const order = workOrders.find((w) => w.id === woId)
+    if (!order) return
+    const tab = getStageTabForStatus(order.status)
+    if (tab) setActiveTab(tab.key)
+    setSelectedId(woId)
+    setOrdersSidebarOpen(true)
+  }, [searchParams, workOrders])
 
   useEffect(() => {
     // When switching orders, keep the UI clean to avoid sending to the wrong order accidentally
@@ -427,6 +461,48 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
     return workOrders.filter((wo) => doesStatusMatchTab(currentTab, wo.status))
   }, [activeTab, workOrders])
 
+  const orderBrandOptions = useMemo(() => {
+    const brands = new Set<string>()
+    for (const wo of filteredOrders) {
+      const name = wo.asset?.manufacturer?.trim()
+      if (name) brands.add(name)
+    }
+    return Array.from(brands).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [filteredOrders])
+
+  const orderModelOptions = useMemo(() => {
+    const models = new Set<string>()
+    for (const wo of filteredOrders) {
+      const brand = wo.asset?.manufacturer?.trim() ?? ''
+      if (orderBrandFilter && brand.toLowerCase() !== orderBrandFilter.toLowerCase()) continue
+      const name = wo.asset?.model?.trim()
+      if (name) models.add(name)
+    }
+    return Array.from(models).sort((a, b) => a.localeCompare(b, 'es'))
+  }, [filteredOrders, orderBrandFilter])
+
+  const sidebarOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase()
+    return filteredOrders.filter((wo) => {
+      const brand = (wo.asset?.manufacturer ?? '').trim()
+      const model = (wo.asset?.model ?? '').trim()
+      if (orderBrandFilter && brand.toLowerCase() !== orderBrandFilter.toLowerCase()) return false
+      if (orderModelFilter && model.toLowerCase() !== orderModelFilter.toLowerCase()) return false
+      if (!q) return true
+      const haystack = [
+        wo.work_order_number,
+        brand,
+        model,
+        wo.asset?.serial_number,
+        wo.asset?.internal_tag,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }, [filteredOrders, orderSearchQuery, orderBrandFilter, orderModelFilter])
+
   const stageCounts = useMemo(
     () => tabs.reduce((acc, tab) => {
       acc[tab.key] = workOrders.filter((wo) => doesStatusMatchTab(tab, wo.status)).length
@@ -490,17 +566,43 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
     return raw || '—'
   }
 
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('taller-orders-sidebar')
+      if (stored === '0') setOrdersSidebarOpen(false)
+    } catch {
+      /* ignore */
+    }
+  }, [])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('taller-orders-sidebar', ordersSidebarOpen ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }, [ordersSidebarOpen])
+
+  useEffect(() => {
+    setOrderSearchQuery('')
+    setOrderBrandFilter('')
+    setOrderModelFilter('')
+  }, [activeTab])
+
+  useEffect(() => {
+    setOrderModelFilter('')
+  }, [orderBrandFilter])
+
   // Effects
   useEffect(() => {
-    // If the current stage has no orders (e.g. QC empty), don't keep showing a stale selection
-    if (filteredOrders.length === 0) {
+    if (sidebarOrders.length === 0) {
       if (selectedId !== null) setSelectedId(null)
       return
     }
-    if (!filteredOrders.some((wo) => wo.id === selectedId)) {
-      setSelectedId(filteredOrders[0].id)
+    if (!sidebarOrders.some((wo) => wo.id === selectedId)) {
+      setSelectedId(sidebarOrders[0].id)
     }
-  }, [filteredOrders, selectedId])
+  }, [sidebarOrders, selectedId])
 
   useEffect(() => {
     setDiagnosisDetails(persistedDiagnosisDetails)
@@ -594,7 +696,12 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
         const body = await response.json()
 
         if (!response.ok) {
-          setSendError(body?.error || 'No se pudo enviar el diagnóstico')
+          const raw = body?.error || 'No se pudo enviar el diagnóstico'
+          const friendly =
+            /invalid api key/i.test(raw)
+              ? 'Configuración de Supabase incorrecta (API key). Revisa SUPABASE_SERVICE_ROLE_KEY y NEXT_PUBLIC_SUPABASE_ANON_KEY en el entorno.'
+              : raw
+          setSendError(friendly)
           return
         }
 
@@ -940,14 +1047,82 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
           {/* Sidebar de Órdenes */}
-          <div className="lg:col-span-3 h-[calc(100vh-200px)] overflow-y-auto pr-1 custom-scrollbar space-y-1.5">
+          {ordersSidebarOpen ? (
+          <div className="lg:col-span-3 flex flex-col min-h-0 h-[calc(100vh-200px)] rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-[#0f1419] overflow-hidden">
+            <div className="shrink-0 p-2.5 space-y-2 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1a1f2e]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[9px] font-black uppercase tracking-wider text-gray-400 dark:text-surface-500 leading-none">
+                    Órdenes de servicio
+                  </p>
+                  <p className="text-xs font-black text-gray-900 dark:text-white tabular-nums mt-0.5">
+                    {sidebarOrders.length}
+                    <span className="text-gray-400 font-bold text-[10px]"> / {filteredOrders.length}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOrdersSidebarOpen(false)}
+                  className="shrink-0 p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  title="Ocultar lista de órdenes"
+                  aria-label="Ocultar lista de órdenes"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+                <input
+                  type="search"
+                  value={orderSearchQuery}
+                  onChange={(e) => setOrderSearchQuery(e.target.value)}
+                  placeholder="Buscar OS, serie, marca..."
+                  className="w-full pl-8 pr-2 py-1.5 text-xs rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0f1419] text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                  spellCheck={false}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  value={orderBrandFilter}
+                  onChange={(e) => setOrderBrandFilter(e.target.value)}
+                  className="w-full px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0f1419] text-gray-800 dark:text-surface-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 truncate"
+                  aria-label="Filtrar por marca"
+                >
+                  <option value="">Todas las marcas</option>
+                  {orderBrandOptions.map((brand) => (
+                    <option key={brand} value={brand}>
+                      {brand}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={orderModelFilter}
+                  onChange={(e) => setOrderModelFilter(e.target.value)}
+                  className="w-full px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0f1419] text-gray-800 dark:text-surface-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 truncate"
+                  aria-label="Filtrar por modelo"
+                >
+                  <option value="">Todos los modelos</option>
+                  {orderModelOptions.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2 pr-1 custom-scrollbar space-y-1.5 min-h-0">
             {filteredOrders.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 bg-gray-50 dark:bg-[#0f1419] rounded-xl border border-dashed border-gray-200 dark:border-gray-800 opacity-60">
                 <Package className="w-8 h-8 text-gray-300 mb-2" />
                 <Text variant="label" className="text-gray-400 text-[10px]">Sin órdenes activas</Text>
               </div>
+            ) : sidebarOrders.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 rounded-xl border border-dashed border-gray-200 dark:border-gray-800 text-center px-3">
+                <Search className="w-6 h-6 text-gray-300 mb-2" />
+                <Text variant="label" className="text-gray-400 text-[10px]">Sin coincidencias con el filtro</Text>
+              </div>
             ) : (
-              filteredOrders.map(wo => {
+              sidebarOrders.map(wo => {
                 const isSelected = selectedId === wo.id
                 const classifications = getWorkshopClassifications(wo.asset)
 
@@ -994,10 +1169,25 @@ export default function TallerStageDashboard({ workOrders }: { workOrders: WorkO
                 )
               })
             )}
+            </div>
           </div>
+          ) : null}
 
           {/* Detail Panel */}
-          <div className="lg:col-span-9 space-y-3">
+          <div className={cn('space-y-3', ordersSidebarOpen ? 'lg:col-span-9' : 'lg:col-span-12')}>
+            {!ordersSidebarOpen ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOrdersSidebarOpen(true)}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1f2e] text-[10px] font-black uppercase tracking-wider text-gray-700 dark:text-surface-300 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                >
+                  <PanelLeftOpen className="w-4 h-4" />
+                  Mostrar órdenes
+                  <span className="tabular-nums text-gray-400 font-bold">({filteredOrders.length})</span>
+                </button>
+              </div>
+            ) : null}
             {!selectedOrder ? (
               <div className="rounded-xl border border-gray-100 dark:border-surface-800 bg-white dark:bg-surface-900 p-10 text-center shadow-sm flex flex-col items-center justify-center space-y-2">
                 <div className="p-3 rounded-full bg-gray-50 dark:bg-surface-950">

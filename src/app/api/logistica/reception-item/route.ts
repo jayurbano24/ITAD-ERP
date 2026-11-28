@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import {
+  normalizeAssetIdentity,
+  resolveCanonicalAssetType,
+} from '@/lib/inventario/normalizeAssetIdentity'
 
 interface ReceptionItemRequest {
   itemId: string
@@ -71,6 +75,11 @@ export async function POST(request: Request) {
         .maybeSingle()
       resolvedType = data?.name || resolvedType
     }
+
+    const normalized = normalizeAssetIdentity(resolvedBrand, resolvedModel)
+    if (normalized.manufacturer) resolvedBrand = normalized.manufacturer
+    if (normalized.model) resolvedModel = normalized.model
+    resolvedType = resolveCanonicalAssetType(resolvedType, resolvedBrand, resolvedModel)
 
     // Solo columnas reales de ticket_items; specs extra van en reception_metadata
     const receptionMetadata = {

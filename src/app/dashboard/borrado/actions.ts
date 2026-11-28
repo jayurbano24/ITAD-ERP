@@ -2,9 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-
 const RECEIVING_WAREHOUSE_CODE = 'BOD-REC'
-const REPAIR_WAREHOUSE_CODE = 'BOD-REP'
 
 // Tipos
 export type AssetStatus = 'pending_reception' | 'received' | 'diagnosing' | 'wiping' | 'wiped' | 'ready_for_sale' | 'sold' | 'scrapped'
@@ -356,18 +354,10 @@ export async function startWipeProcess(assetId: string): Promise<{ success: bool
       }
     })
 
-    const repairWarehouseId = warehousesMap[REPAIR_WAREHOUSE_CODE]
-    const receivingWarehouseId = warehousesMap[RECEIVING_WAREHOUSE_CODE]
-    const fromWarehouseId = asset.current_warehouse_id || receivingWarehouseId || null
-
     const updates: Record<string, unknown> = {
       status: 'wiping',
       wipe_started_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    }
-
-    if (repairWarehouseId) {
-      updates.current_warehouse_id = repairWarehouseId
     }
 
     const { error: updateError } = await supabase
@@ -378,30 +368,6 @@ export async function startWipeProcess(assetId: string): Promise<{ success: bool
     if (updateError) {
       console.error('Error starting wipe:', updateError)
       return { success: false, error: updateError.message }
-    }
-
-    if (repairWarehouseId) {
-      const movementPayload = {
-        asset_id: asset.id,
-        batch_id: asset.batch_id ?? null,
-        movement_type: 'transfer',
-        item_type: 'asset',
-        item_id: asset.id,
-        item_sku: asset.internal_tag || asset.id,
-        quantity: 1,
-        from_warehouse_id: fromWarehouseId,
-        to_warehouse_id: repairWarehouseId,
-        notes: 'Transferido a Reparación para Borrado de Datos',
-        performed_by: user?.id ?? null,
-      }
-
-      const { error: movementError } = await supabase
-        .from('inventory_movements')
-        .insert(movementPayload)
-
-      if (movementError) {
-        console.error('Error registrando movimiento de almacén al iniciar borrado:', movementError)
-      }
     }
 
     // TODO: Registrar en audit_logs cuando la tabla esté configurada correctamente
@@ -452,7 +418,7 @@ export async function certifyAsset(
       .toString()
       .replace(/\s+/g, '')
       .toUpperCase()
-    const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
+    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14)
     const certificateId = `WIPE-${serialPart}-${stamp}`
 
     if (result === 'failed') {

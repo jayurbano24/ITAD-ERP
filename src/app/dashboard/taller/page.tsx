@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { TallerHeader } from './components/TallerHeader'
 import TallerStageDashboard from './components/TallerStageDashboard'
 import { getWorkOrders } from './actions'
@@ -13,7 +14,15 @@ export default async function TallerPage() {
           Error al cargar órdenes: {error}
         </div>
       ) : (
-        <TallerStageDashboard workOrders={workOrders} />
+        <Suspense
+          fallback={
+            <div className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
+              Cargando taller…
+            </div>
+          }
+        >
+          <TallerStageDashboard workOrders={workOrders} />
+        </Suspense>
       )}
     </div>
   )

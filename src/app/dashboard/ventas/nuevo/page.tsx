@@ -359,7 +359,6 @@ export default function NuevaVentaPage() {
           manufacturer: item.asset.manufacturer || '—',
           model: item.asset.model || '—',
           serialNumber: item.asset.serial_number || item.asset.internal_tag,
-          grade: item.asset.condition || 'Grade B',
           specs: (item.asset.specsSummary || item.asset.asset_type || '').trim(),
         })),
         commentsDetail: saleNotes.trim() || null,

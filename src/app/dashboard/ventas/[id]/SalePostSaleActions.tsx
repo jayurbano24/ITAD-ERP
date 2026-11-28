@@ -20,7 +20,6 @@ type LineItem = {
   asset_id?: string | null
   unit_price?: number
   product_label?: string | null
-  condition_grade?: string | null
 }
 
 function money(n: number) {

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Menu } from 'lucide-react'
 import Sidebar from './Sidebar'
+import GlobalSerialSearch from './GlobalSerialSearch'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { useDevice } from '@/hooks/useDevice'
 
@@ -67,7 +68,7 @@ export default function DashboardLayoutClient({
             <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden max-w-[100vw]">
                 {/* Top Header Barra */}
                 <header className="min-h-14 sm:h-16 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-2 py-2 px-3 sm:px-6 lg:px-8 bg-white/50 dark:bg-[#0f1419]/50 backdrop-blur-sm z-10 transition-colors duration-300 shrink-0">
-                    <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
                         {/* Botón hamburguesa solo en móvil/tablet (post-mount) */}
                         {showHamburger && (
                             <button
@@ -78,8 +79,9 @@ export default function DashboardLayoutClient({
                                 <Menu className="w-6 h-6 text-gray-900 dark:text-white" />
                             </button>
                         )}
+                        <GlobalSerialSearch className="flex-1 min-w-0 max-w-md lg:max-w-xl" />
                     </div>
-                    <div className="flex items-center gap-2 sm:gap-4 shrink-0 ml-auto">
+                    <div className="flex items-center gap-2 sm:gap-4 shrink-0">
                         <ThemeToggle />
                         <div className="h-8 w-px bg-surface-200 dark:bg-surface-800 mx-2" />
                         <div className="flex items-center gap-2">

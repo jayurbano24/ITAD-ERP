@@ -2,8 +2,6 @@ import { NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { createAuditLog } from '@/lib/audit'
 import { createClient } from '@/lib/supabase/server'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
-import { supabaseConfig } from '@/lib/supabase/config'
 import { FAILURE_TYPES } from '@/app/dashboard/taller/constants'
 import { setSession } from '@/lib/supabase/session'
 
@@ -29,22 +27,9 @@ const sanitize = (value?: string | null) => {
 
 const warehouseCodeMap: Record<string, string> = {
   hardvesting: 'BOD-HARV',
-  borrado: 'BOD-VAL',
-  data_wipe: 'BOD-VAL',
+  // borrado / data_wipe: solo cambio de OS; el activo permanece en su bodega física
   destruccion: 'BOD-DES',
   diagnostico: 'BOD-REP',
-}
-
-async function getSupabaseClient() {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (serviceRoleKey) {
-    return createSupabaseClient(supabaseConfig.url, serviceRoleKey)
-  }
-
-  // Fallback: sesión del usuario (mismo patrón que QC / send-to-control)
-  const supabase = await createClient()
-  await setSession(supabase)
-  return supabase
 }
 
 export async function POST(request: Request) {
@@ -64,7 +49,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Falta la orden de trabajo' }, { status: 400 })
     }
 
-    const supabase = await getSupabaseClient()
+    const supabase = await createClient()
+    await setSession(supabase)
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { error: 'Sesión expirada. Vuelve a iniciar sesión.' },
+        { status: 401 }
+      )
+    }
 
     const { data: workOrder, error: fetchError } = await supabase
       .from('work_orders')
@@ -157,10 +155,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: updateError.message }, { status: 500 })
     }
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
     try {
       await createAuditLog({
         action: 'STATUS_CHANGE',
@@ -190,7 +184,7 @@ export async function POST(request: Request) {
     }
 
     // Mover activo según acción (Hardvesting / Borrado / Destrucción / Por Reparación)
-    if (actionKey && workOrder.asset_id) {
+    if (actionKey && workOrder.asset_id && actionKey !== 'data_wipe' && actionKey !== 'borrado') {
       const warehouseCode = warehouseCodeMap[actionKey]
       if (warehouseCode) {
         let warehouseId: string | undefined
@@ -208,6 +202,7 @@ export async function POST(request: Request) {
             'BOD-HARV': 'Bodega Hardvesting',
             'BOD-DES': 'Bodega Destrucción',
             'BOD-VAL': 'Bodega Valorización',
+            'BOD-PWB': 'Pendiente de Borrar',
             'BOD-REP': 'Por Reparación',
           }
           const { data: newWarehouse, error: createError } = await supabase

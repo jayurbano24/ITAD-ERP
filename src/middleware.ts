@@ -12,6 +12,10 @@ const supabaseConfig = {
  * Refresca tokens expirados automáticamente
  */
 export async function middleware(request: NextRequest) {
+  const isServerAction =
+    request.method === 'POST' &&
+    (request.headers.has('Next-Action') || request.headers.has('next-action'))
+
   let supabaseResponse = NextResponse.next({
     request,
   })
@@ -48,7 +52,7 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith(route)
   )
 
-  if (user && isProtectedRoute) {
+  if (user && isProtectedRoute && !isServerAction) {
     // 1. CONTROL DE SESIÓN ÚNICA (PC vs PC)
     const deviceId = request.cookies.get('device-id')?.value
 
@@ -99,6 +103,11 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone()
     url.pathname = '/'
     return NextResponse.redirect(url)
+  }
+
+  if (process.env.NODE_ENV === 'development') {
+    supabaseResponse.headers.set('Cache-Control', 'no-store, must-revalidate')
+    supabaseResponse.headers.set('Pragma', 'no-cache')
   }
 
   return supabaseResponse

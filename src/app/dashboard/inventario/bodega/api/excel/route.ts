@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { utils, write } from 'xlsx'
 import { getWarehouseAssets, type WarehouseAsset } from '../../actions'
 import { formatBodegaDate } from '@/lib/formatBodegaDate'
+import {
+  assetMatchesSerialFilter,
+  parseSerialFilterList,
+} from '@/lib/inventario/bodegaSerialSearch'
 
 export const revalidate = 0
 
@@ -105,7 +109,8 @@ const applyFilters = (
   asset: WarehouseAsset,
   gradeFilter: string,
   warehouseFilter: string,
-  searchTerm: string
+  searchTerm: string,
+  serialTokens: string[]
 ) => {
   if (gradeFilter && (asset.condition_grade || '').toUpperCase() !== gradeFilter) {
     return false
@@ -113,14 +118,15 @@ const applyFilters = (
   if (warehouseFilter && asset.warehouse_code !== warehouseFilter) {
     return false
   }
+  if (!assetMatchesSerialFilter(asset, serialTokens)) return false
   if (searchTerm) {
     const haystack = [
-      asset.serial_number,
       asset.manufacturer,
       asset.model,
       asset.ticket_code,
       asset.batch_code,
-      asset.batch_location
+      asset.batch_location,
+      asset.order_code,
     ]
       .filter(Boolean)
       .some((value) => value?.toLowerCase().includes(searchTerm))
@@ -135,10 +141,11 @@ export async function GET(req: NextRequest) {
   const gradeFilter = (searchParams.get('grade') || '').toUpperCase()
   const warehouseFilter = searchParams.get('warehouse') || ''
   const searchTerm = (searchParams.get('search') || '').trim().toLowerCase()
+  const serialTokens = parseSerialFilterList(searchParams.get('serials'))
 
   const assets = await getWarehouseAssets()
   const filteredAssets = assets.filter((asset) =>
-    applyFilters(asset, gradeFilter, warehouseFilter, searchTerm)
+    applyFilters(asset, gradeFilter, warehouseFilter, searchTerm, serialTokens)
   )
 
   const sheetData = filteredAssets.map((asset) => {

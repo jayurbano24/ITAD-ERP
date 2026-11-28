@@ -1,6 +1,7 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import { resolveCanonicalAssetType } from '@/lib/inventario/normalizeAssetIdentity'
 
 export interface FilteredAsset {
   id: string
@@ -57,7 +58,6 @@ export async function getFilteredAssets(
       batch_id,
       specifications
     `)
-    .in('status', ['received', 'wiped', 'wiping', 'diagnosing', 'ready_for_sale'])
     .order('created_at', { ascending: false })
 
   // Aplicar filtros
@@ -71,12 +71,6 @@ export async function getFilteredAssets(
     query = query.eq('model', model)
   } else if (model === 'Sin Modelo') {
     query = query.is('model', null)
-  }
-
-  if (type && type !== 'Sin Tipo') {
-    query = query.eq('asset_type', type)
-  } else if (type === 'Sin Tipo') {
-    query = query.is('asset_type', null)
   }
 
   const { data, error } = await query
@@ -201,8 +195,14 @@ export async function getFilteredAssets(
   // Mapear datos
   const mappedData = (data || []).map((asset: any) => {
     const batch = asset.batch_id ? batchesMap[asset.batch_id] : null
+    const canonicalType = resolveCanonicalAssetType(
+      asset.asset_type,
+      asset.manufacturer,
+      asset.model
+    )
     return {
       ...asset,
+      asset_type: canonicalType,
       warehouse_code: asset.current_warehouse_id ? warehousesMap[asset.current_warehouse_id]?.code : null,
       warehouse_name: asset.current_warehouse_id ? warehousesMap[asset.current_warehouse_id]?.name : null,
       batch_code: batch?.code || null,
@@ -218,6 +218,13 @@ export async function getFilteredAssets(
     }
   })
 
-  return { data: mappedData, error: null }
+  const filteredByType =
+    type && type !== 'Sin Tipo'
+      ? mappedData.filter((a) => a.asset_type === type)
+      : type === 'Sin Tipo'
+        ? mappedData.filter((a) => !a.asset_type || a.asset_type === 'Equipo')
+        : mappedData
+
+  return { data: filteredByType, error: null }
 }
 

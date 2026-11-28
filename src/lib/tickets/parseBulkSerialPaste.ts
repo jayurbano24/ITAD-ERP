@@ -1,3 +1,5 @@
+import { normalizeAssetIdentity } from '@/lib/inventario/normalizeAssetIdentity'
+
 export type BulkSerialRow = {
   serial: string
   make: string
@@ -88,6 +90,14 @@ export function parseBulkSerialPaste(text: string): BulkSerialRow[] {
   return rows
 }
 
+function asTicketBrandModel(manufacturer: string, model: string): { brand: string; model: string } {
+  const normalized = normalizeAssetIdentity(manufacturer, model)
+  return {
+    brand: normalized.manufacturer || manufacturer,
+    model: normalized.model || model,
+  }
+}
+
 /** Marca cuando el Excel solo trae columna Model (p. ej. Laptitude -5420, MacBook pro). */
 export function inferMakeFromModel(modelRaw: string, makeHint = ''): string {
   const hint = makeHint.trim()
@@ -113,11 +123,11 @@ export function resolveTicketBrandModel(make: string, modelRaw: string): { brand
   else if (makeU.includes('HP')) brand = 'HP'
 
   if (brand === 'Dell') {
-    if (modelU.includes('5420') || modelU.includes('LATITUDE')) {
-      return { brand, model: 'Laptitude -5420' }
+    if (modelU.includes('5420') || modelU.includes('LATITUDE') || modelU.includes('LAPTITUDE')) {
+      return asTicketBrandModel('Dell', modelRaw.includes('5420') ? 'Latitude 5420' : modelRaw)
     }
     if (modelU.includes('INSPIRON')) {
-      return { brand, model: 'Inspiron 13' }
+      return asTicketBrandModel('Dell', 'Inspiron 13')
     }
     return null
   }
@@ -138,27 +148,28 @@ export function resolveTicketBrandModel(make: string, modelRaw: string): { brand
   }
 
   if (brand === 'LENOVO') {
+    brand = 'Lenovo'
     if (modelU.includes('P15') || modelU.includes('P15 GEN') || modelU.includes('20SUS')) {
-      return { brand, model: 'ThinkPad-P15 Gen-1' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad P15 Gen 1')
     }
     if (modelU.includes('20UD')) {
-      return { brand, model: 'ThinkPad-T14 Gen-1' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad T14 Gen 1')
     }
     if (modelU.includes('20W1') || modelU.includes('20W0') || modelU.includes('20W0008')) {
-      return { brand, model: 'ThinkPad-T14 Gen-2' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad T14 Gen 2')
     }
     const isGen2 =
       modelU.includes('GEN 2') ||
       modelU.includes('GEN-2') ||
       (modelU.includes('T14') && modelU.includes('GEN 2I'))
     if (isGen2) {
-      return { brand, model: 'ThinkPad-T14 Gen-2' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad T14 Gen 2')
     }
     if (modelU.includes('T14') || modelU.includes('GEN 1') || modelU.includes('GEN-1')) {
-      return { brand, model: 'ThinkPad-T14 Gen-1' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad T14 Gen 1')
     }
     if (modelU.includes('THINKPAD')) {
-      return { brand, model: 'ThinkPad-T14 Gen-2' }
+      return asTicketBrandModel('Lenovo', 'ThinkPad T14 Gen 2')
     }
     return null
   }

@@ -1,6 +1,10 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
+import {
+  normalizeAssetIdentity,
+  resolveCanonicalAssetType,
+} from '@/lib/inventario/normalizeAssetIdentity'
 import { sanitizeAssetData } from '@/lib/schemas'
 import { resolveAssetModuleLabel } from './moduleLabel'
 
@@ -537,7 +541,11 @@ export async function getWarehouseAssets(): Promise<WarehouseAsset[]> {
       internal_tag: asset.internal_tag,
       manufacturer: asset.manufacturer,
       model: asset.model,
-      asset_type: asset.asset_type,
+      asset_type: resolveCanonicalAssetType(
+        asset.asset_type,
+        asset.manufacturer,
+        asset.model
+      ),
       color: finalColor,
       status: asset.status,
       condition_grade: asset.condition_grade,
@@ -951,10 +959,11 @@ export async function createPurchaseLot(input: {
             : gradeRaw && /grade\s*d/i.test(gradeRaw)
               ? 'Scrap'
               : null
+        const identity = normalizeAssetIdentity(l.manufacturer, l.model)
         return {
           serial: String(l.serial || '').trim().toUpperCase(),
-          manufacturer: l.manufacturer?.trim() || null,
-          model: l.model?.trim() || null,
+          manufacturer: identity.manufacturer,
+          model: identity.model,
           asset_type: l.asset_type?.trim() || 'Laptop',
           condition_grade,
           cost: Number(l.cost),

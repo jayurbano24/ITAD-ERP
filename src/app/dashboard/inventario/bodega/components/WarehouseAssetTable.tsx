@@ -34,6 +34,11 @@ import DestructionModal from '@/components/DestructionModal'
 import DestructionDispatchModal from './DestructionDispatchModal'
 import { ProjectBulkDiagnosisModal } from './ProjectBulkDiagnosisModal'
 import WarehouseTableScrollArea from './WarehouseTableScrollArea'
+import BodegaTablePagination from './BodegaTablePagination'
+import {
+  DEFAULT_BODEGA_PAGE_SIZE,
+  type BodegaPageSize,
+} from '../lib/tablePagination'
 import { useToast } from '@/context/ToastContext'
 import {
   CLASSIFICATION_C_OPTIONS,
@@ -627,10 +632,6 @@ type WarehouseAssetTableProps = {
   /** Una sola tabla con todos los activos + columna Bodega (Inventario General) */
   unified?: boolean
 }
-
-const BODEGA_PAGE_SIZE_OPTIONS = [15, 20, 25, 50] as const
-type BodegaPageSize = (typeof BODEGA_PAGE_SIZE_OPTIONS)[number]
-const DEFAULT_BODEGA_PAGE_SIZE: BodegaPageSize = 20
 
 const getQCStatusLabel = (value: boolean | null | undefined) => {
   if (value === true) return 'Pasó'
@@ -1609,7 +1610,11 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
     .flatMap(s => s.assets)
     .filter(a => selectedAssetIds.has(a.id))
 
-  if (displaySections.length === 0 || displaySections.every((s) => s.assets.length === 0)) {
+  if (displaySections.length === 0) {
+    return null
+  }
+  // Vista por bodega (unified=false): mostrar tabla aunque esté vacía (destrucción, traslados).
+  if (unified && displaySections.every((s) => s.assets.length === 0)) {
     return null
   }
 
@@ -2061,7 +2066,13 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
                       colSpan={20}
                       className="px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400"
                     >
-                      Sin resultados con los filtros aplicados
+                      {section.assets.length === 0
+                        ? section.code === 'BOD-DES'
+                          ? 'No hay equipos en destrucción. Usa «Trasladar» desde otra bodega o envía desde Taller → acción Destrucción.'
+                          : section.code === 'BOD-PWB'
+                            ? 'No hay equipos en cola de borrado (estado Recibido / Borrando sin certificar).'
+                            : 'No hay equipos en esta bodega.'
+                        : 'Sin resultados con los filtros aplicados'}
                     </td>
                   </tr>
                 ) : null}
@@ -2581,50 +2592,17 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
               </tbody>
             </table>
           </WarehouseTableScrollArea>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-gray-200 dark:border-gray-700 px-4 py-2.5 bg-gray-50/90 dark:bg-[#131820]">
-            <p className="text-[10px] font-bold text-gray-600 dark:text-gray-400 tabular-nums uppercase tracking-wide">
-              {filteredAssets.length === 0
-                ? '0 equipos'
-                : `Mostrando ${pageFrom}–${pageTo} de ${filteredAssets.length}`}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="sr-only" htmlFor={`bodega-page-size-${section.key}`}>
-                Filas por página
-              </label>
-              <select
-                id={`bodega-page-size-${section.key}`}
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value) as BodegaPageSize)}
-                className="h-8 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1a1f2e] px-2 text-[10px] font-bold text-gray-800 dark:text-gray-200"
-                title="Máximo de filas visibles por página"
-              >
-                {BODEGA_PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n} / página
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setSectionPage(section.key, Math.max(1, safePage - 1))}
-                className="h-8 px-3 rounded-lg border border-gray-200 dark:border-gray-600 text-[10px] font-bold disabled:opacity-40 hover:bg-white dark:hover:bg-[#1a1f2e] text-gray-800 dark:text-gray-200"
-              >
-                Anterior
-              </button>
-              <span className="text-[10px] font-black text-gray-700 dark:text-gray-300 tabular-nums min-w-[88px] text-center">
-                Página {safePage} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setSectionPage(section.key, Math.min(totalPages, safePage + 1))}
-                className="h-8 px-3 rounded-lg border border-gray-200 dark:border-gray-600 text-[10px] font-bold disabled:opacity-40 hover:bg-white dark:hover:bg-[#1a1f2e] text-gray-800 dark:text-gray-200"
-              >
-                Siguiente
-              </button>
-            </div>
-          </div>
+          <BodegaTablePagination
+            sectionKey={section.key}
+            filteredCount={filteredAssets.length}
+            pageFrom={pageFrom}
+            pageTo={pageTo}
+            pageSize={pageSize}
+            onPageSizeChange={setPageSize}
+            safePage={safePage}
+            totalPages={totalPages}
+            onPageChange={(page) => setSectionPage(section.key, page)}
+          />
         </div>
         )
       })}

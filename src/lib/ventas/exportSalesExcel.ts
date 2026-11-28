@@ -50,7 +50,7 @@ const HEADERS = [
   'NIT',
   'Invoice',
   'Factura SAT',
-  'Items',
+  'Cant. equipos',
   'Series',
   'Canal / forma de pago',
   'Detalle canal',

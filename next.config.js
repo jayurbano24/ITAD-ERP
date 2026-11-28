@@ -20,27 +20,25 @@ const nextConfig = {
       bodySizeLimit: '16mb',
     },
   },
-  // Headers de seguridad
+  // Headers de seguridad (+ sin caché de chunks en desarrollo local)
   async headers() {
-    return [
-      {
-        source: '/:path*',
-        headers: [
-          {
-            key: 'X-Frame-Options',
-            value: 'DENY',
-          },
-          {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
-          },
-          {
-            key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
-          },
-        ],
-      },
-    ];
+    const security = [
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    ]
+
+  if (process.env.NODE_ENV === 'development') {
+      return [
+        {
+          source: '/_next/static/:path*',
+          headers: [{ key: 'Cache-Control', value: 'no-store, must-revalidate' }],
+        },
+        { source: '/:path*', headers: security },
+      ]
+    }
+
+    return [{ source: '/:path*', headers: security }]
   },
 };
 

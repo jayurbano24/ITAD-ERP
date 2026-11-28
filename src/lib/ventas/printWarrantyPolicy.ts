@@ -52,16 +52,6 @@ function splitCommentsForPdf(raw: string): { detail: string; recommendations: st
   return { detail: text, recommendations: '' }
 }
 
-function formatGrade(grade?: string | null): string {
-  if (!grade) return 'Grado B'
-  const g = grade.trim()
-  if (/^grade\s*b$/i.test(g) || g === 'B') return 'Grado B'
-  if (/^grade\s*a$/i.test(g) || g === 'A') return 'Grado A'
-  if (/^grade\s*c$/i.test(g) || g === 'C') return 'Grado C'
-  if (/scrap|grade\s*d/i.test(g)) return 'Grado D / Scrap'
-  return g.startsWith('Grado') ? g : g
-}
-
 type WarrantyDocDrawOptions = {
   newPage?: boolean
   headerSubtitle?: string
@@ -145,7 +135,7 @@ export function drawWarrantyPolicyOnDocument(
   const warrantyDays = clampWarrantyDays(payload.warrantyDays ?? DEFAULT_WARRANTY_DAYS)
   const periodLabel = formatWarrantyPeriodEs(warrantyDays)
   doc.text(
-    `Garantía de ${periodLabel} en piezas, servicios de reparación y accesorios  |  Equipo grado B`,
+    `Garantía de ${periodLabel} en piezas, servicios de reparación y accesorios`,
     marginX + 1.5,
     y + 1.8
   )
@@ -166,6 +156,14 @@ export function drawWarrantyPolicyOnDocument(
   field('No. política', payload.policyNumber || '—', marginX, col3)
   field('Fecha / entrega', `${payload.saleDate} / ${payload.deliveryDate}`, marginX + col3 + gap, col3)
   field('Vence garantía', payload.warrantyEnd, marginX + (col3 + gap) * 2, col3)
+  y += 7
+  const equipmentTotal = payload.items.length
+  field(
+    'Total equipos vendidos',
+    equipmentTotal === 1 ? '1 equipo' : `${equipmentTotal} equipos`,
+    marginX,
+    contentW
+  )
   y += 8
 
   if (payload.replacementHistory?.trim()) {
@@ -176,13 +174,15 @@ export function drawWarrantyPolicyOnDocument(
 
   // —— Equipo ——
   sectionTitle('Datos del equipo y accesorios')
-  const itemsToShow = payload.items.slice(0, 2)
-  for (const item of itemsToShow) {
+  const listCompact = payload.items.length > 2
+  const titleSize = listCompact ? 6.5 : 7
+  const lineGap = listCompact ? 2.85 : 3.2
+  const blockGap = listCompact ? 3.2 : 4
+  for (const item of payload.items) {
     const modelLine = [item.model, item.specs].filter(Boolean).join(' | ')
     const sn = item.serialNumber || '__________'
-    const grade = formatGrade(item.grade)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7)
+    doc.setFontSize(titleSize)
     doc.setTextColor(17, 17, 17)
     const line1 = doc.splitTextToSize(
       sanitizeTextForHelveticaPdf(
@@ -191,24 +191,13 @@ export function drawWarrantyPolicyOnDocument(
       contentW
     )
     doc.text(line1[0] ?? '', marginX, y)
-    y += 3.2
+    y += lineGap
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7)
-    if (options?.hideEquipmentSerial) {
-      doc.text(`Condición estética: ${grade}`, marginX, y)
-      y += 4
-    } else {
+    doc.setFontSize(titleSize)
+    if (!options?.hideEquipmentSerial) {
       doc.text(`Serie: ${sn}`, marginX, y)
-      doc.text(`Condición estética: ${grade}`, marginX + contentW / 2, y)
-      y += 4
     }
-  }
-  if (payload.items.length > 2) {
-    doc.setFont('helvetica', 'italic')
-    doc.setFontSize(6)
-    doc.setTextColor(80, 80, 80)
-    doc.text(`(+ ${payload.items.length - 2} equipo(s) adicional(es) en la factura)`, marginX, y)
-    y += 3.5
+    y += blockGap
   }
 
   // Accesorios en una línea
@@ -281,7 +270,7 @@ export function drawWarrantyPolicyOnDocument(
 
   clause(
     '1. Cobertura y condición del equipo',
-    `TECHCORPS otorga ${periodCalendar} de garantía desde la entrega, con cobertura de piezas y servicios de reparación, incluida mano de obra, por fallas de funcionamiento bajo uso normal. Incluye diagnóstico y reparación o sustitución de componentes cubiertos sin costo: placa principal, procesador, RAM, SSD, pantalla, teclado, panel táctil, puertos y conectividad integrados. El grado B admite signos normales de uso informados al entregar, sin afectar la funcionalidad; estos detalles estéticos no constituyen una falla cubierta.`
+    `TECHCORPS otorga ${periodCalendar} de garantía desde la entrega, con cobertura de piezas y servicios de reparación, incluida mano de obra, por fallas de funcionamiento bajo uso normal. Incluye diagnóstico y reparación o sustitución de componentes cubiertos sin costo: placa principal, procesador, RAM, SSD, pantalla, teclado, panel táctil, puertos y conectividad integrados. Los signos normales de uso informados al entregar, sin afectar la funcionalidad, no constituyen una falla cubierta.`
   )
   clause(
     '2. Accesorios y batería',
@@ -434,14 +423,21 @@ export function buildWarrantyPayloadFromSaleOrder(
   }
 ): WarrantyPrintPayload {
   const customer = order.customer
-  const items = order.items || []
+  const rawItems = order.items || []
+  const items = rawItems.filter(
+    (item) =>
+      Boolean((item.serial_number || '').trim()) ||
+      Boolean((item.asset?.serial_number || '').trim()) ||
+      Boolean((item.asset?.internal_tag || '').trim())
+  )
   const soldAt = new Date(order.created_at)
-  const itemWarrantyDays = items[0]?.warranty_days
+  const warrantySource = items[0] ?? rawItems[0]
+  const itemWarrantyDays = warrantySource?.warranty_days
   const warrantyDays = clampWarrantyDays(
     itemWarrantyDays != null ? Number(itemWarrantyDays) : DEFAULT_WARRANTY_DAYS
   )
-  const warrantyEnd = items[0]?.warranty_end_date
-    ? new Date(items[0].warranty_end_date)
+  const warrantyEnd = warrantySource?.warranty_end_date
+    ? new Date(warrantySource.warranty_end_date)
     : new Date(soldAt.getTime() + warrantyDays * 86400000)
 
   return {
@@ -460,7 +456,6 @@ export function buildWarrantyPayloadFromSaleOrder(
       model: item.asset?.model || item.product_description || '—',
       serialNumber:
         item.serial_number || item.asset?.serial_number || item.asset?.internal_tag || '—',
-      grade: item.condition_grade || item.asset?.condition_grade || item.asset?.condition || 'Grade B',
       specs: formatAssetSpecsLine(item.asset?.specifications) || item.product_description || '',
     })),
     commentsDetail: sanitizeTextForHelveticaPdf(warrantyCommentsFromOrder(order)),

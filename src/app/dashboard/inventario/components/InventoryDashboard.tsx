@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import {
   Search,
@@ -11,18 +11,45 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { type InventoryItem } from '../actions'
+import ExcelColumnFilter from '../bodega/components/ExcelColumnFilter'
+import BodegaTablePagination from '../bodega/components/BodegaTablePagination'
+import {
+  collectInventoryMasterOptions,
+  inventoryMasterMatchesFilters,
+  type InventoryMasterColumnId,
+  type ItemWithABC,
+} from '../lib/inventoryMasterFilters'
+import {
+  DEFAULT_INVENTORY_PAGE_SIZE,
+  INVENTORY_PAGE_SIZE_OPTIONS,
+  type InventoryPageSize,
+} from '../lib/inventoryTablePagination'
 
 interface InventoryDashboardProps {
   data: InventoryItem[]
 }
 
-// Tipo con clasificación ABC calculada
-interface ItemWithABC extends InventoryItem {
-  abcClass: 'A' | 'B' | 'C'
-}
+const MASTER_COLUMNS: {
+  id: InventoryMasterColumnId
+  label: string
+  align?: 'left' | 'center'
+  headerClass?: string
+}[] = [
+  { id: 'product', label: 'Producto' },
+  { id: 'disponibilidad', label: 'Disponibilidad' },
+  { id: 'caja', label: 'Caja', align: 'center', headerClass: 'text-amber-700 dark:text-amber-400' },
+  { id: 'reception', label: 'Fecha Recepción', align: 'center', headerClass: 'text-cyan-700 dark:text-cyan-400' },
+  { id: 'location', label: 'Ubicación', align: 'center', headerClass: 'text-purple-700 dark:text-purple-400' },
+  { id: 'transport', label: 'Transporte', align: 'center', headerClass: 'text-green-700 dark:text-green-400' },
+  { id: 'batch', label: 'Lote', headerClass: 'text-blue-700 dark:text-blue-400' },
+  { id: 'abc', label: 'Clasificación ABC', align: 'center' },
+]
 
 export function InventoryDashboard({ data }: InventoryDashboardProps) {
   const [searchQuery, setSearchQuery] = useState('')
+  const [columnFilters, setColumnFilters] = useState<Record<string, Set<string> | null>>({})
+  const [pageSize, setPageSize] = useState<InventoryPageSize>(DEFAULT_INVENTORY_PAGE_SIZE)
+  const [page, setPage] = useState(1)
 
   // =====================================================
   // CÁLCULO DE CLASIFICACIÓN ABC (En Frontend)
@@ -70,6 +97,36 @@ export function InventoryDashboard({ data }: InventoryDashboardProps) {
     )
   }, [dataWithABC, searchQuery])
 
+  const columnFilteredData = useMemo(
+    () => filteredData.filter((item) => inventoryMasterMatchesFilters(item, columnFilters)),
+    [filteredData, columnFilters]
+  )
+
+  const activeFilterCount = useMemo(
+    () => Object.values(columnFilters).filter((v) => v !== null).length,
+    [columnFilters]
+  )
+
+  const totalPages = Math.max(1, Math.ceil(columnFilteredData.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const pageFrom =
+    columnFilteredData.length === 0 ? 0 : (safePage - 1) * pageSize + 1
+  const pageTo = Math.min(safePage * pageSize, columnFilteredData.length)
+  const paginatedData = columnFilteredData.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  )
+
+  const setColumnFilter = useCallback((id: string, next: Set<string> | null) => {
+    setColumnFilters((prev) => ({ ...prev, [id]: next }))
+    setPage(1)
+  }, [])
+
+  const clearColumnFilters = () => {
+    setColumnFilters({})
+    setPage(1)
+  }
+
   // =====================================================
   // CÁLCULO DE KPIs
   // =====================================================
@@ -100,23 +157,18 @@ export function InventoryDashboard({ data }: InventoryDashboardProps) {
     const readyPct = (ready / total) * 100
 
     return (
-      <div className="max-w-[170px] space-y-1">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-lg font-bold text-gray-900 dark:text-white">{ready}</span>
-          {inProcess > 0 && (
-            <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
-              {inProcess} en proceso
-            </span>
-          )}
-        </div>
-        <div className="h-2.5 rounded-full bg-gray-200 dark:bg-gray-800 flex overflow-hidden">
-          <div className="h-full bg-emerald-500 dark:bg-emerald-600 transition-[width] shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]" style={{ width: `${readyPct}%` }} />
-          {inProcess > 0 && (
-            <div
-              className="h-full bg-amber-500 dark:bg-amber-600 transition-[width] shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
-              style={{ width: `${100 - readyPct}%` }}
-            />
-          )}
+      <div className="max-w-[120px] space-y-1">
+        <span className="text-lg font-bold text-gray-900 dark:text-white tabular-nums">{ready}</span>
+        <div className="h-2 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden">
+          <div
+            className="h-full bg-emerald-500 dark:bg-emerald-600 transition-[width]"
+            style={{ width: `${readyPct}%` }}
+            title={
+              inProcess > 0
+                ? `${ready} listos · ${inProcess} en taller/borrado/QC (no mostrados)`
+                : `${ready} listos`
+            }
+          />
         </div>
       </div>
     )
@@ -235,7 +287,10 @@ export function InventoryDashboard({ data }: InventoryDashboardProps) {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setPage(1)
+            }}
             placeholder="Buscar por marca, modelo o tipo..."
             className="w-full rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/70 px-12 py-3 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-500 shadow-sm dark:shadow-inner focus:border-indigo-500 focus:outline-none transition-all duration-300"
           />
@@ -265,57 +320,77 @@ export function InventoryDashboard({ data }: InventoryDashboardProps) {
           <div className="flex-1 rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50 p-4">
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-600 dark:text-gray-400">Estado de Stock</p>
             <div className="mt-2 flex flex-wrap gap-4 text-xs font-bold">
-              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /> Listo</span>
-              <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" /> En Proceso</span>
+              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Listos para uso/venta
+              </span>
+              <span className="text-gray-500 dark:text-gray-500 text-[11px] font-medium">
+                La barra verde = proporción listos vs. total en el modelo
+              </span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Tabla Maestra */}
-      <div className="bg-white dark:bg-[#1a1f2e] border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm dark:shadow-none overflow-hidden overflow-x-auto transition-colors duration-300">
+      <div className="bg-white dark:bg-[#1a1f2e] border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm dark:shadow-none overflow-hidden transition-colors duration-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-[#0f1419]/80">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            {activeFilterCount > 0
+              ? `${columnFilteredData.length} de ${filteredData.length} modelos (filtros Excel)`
+              : `${filteredData.length} modelos`}
+          </p>
+          {activeFilterCount > 0 && (
+            <button
+              type="button"
+              onClick={clearColumnFilters}
+              className="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 hover:underline"
+            >
+              Limpiar filtros ({activeFilterCount})
+            </button>
+          )}
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[1100px]">
           <thead>
-            <tr className="bg-gray-50 dark:bg-[#0f1419] border-b border-gray-200 dark:border-gray-700">
-              <th className="text-left px-4 py-4 text-gray-700 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                Producto
-              </th>
-              <th className="text-left px-4 py-4 text-gray-700 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
-                Disponibilidad
-              </th>
-              <th className="text-center px-3 py-4 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
-                Caja
-              </th>
-              <th className="text-center px-3 py-4 text-cyan-700 dark:text-cyan-400 text-xs font-bold uppercase tracking-wider">
-                Fecha Recepción
-              </th>
-              <th className="text-center px-3 py-4 text-purple-700 dark:text-purple-400 text-xs font-bold uppercase tracking-wider">
-                Ubicación
-              </th>
-              <th className="text-center px-3 py-4 text-green-700 dark:text-green-400 text-xs font-bold uppercase tracking-wider">
-                Transporte
-              </th>
-              <th className="text-left px-3 py-4 text-blue-700 dark:text-blue-400 text-xs font-bold uppercase tracking-wider">
-                Lote
-              </th>
-              <th className="text-center px-3 py-4 text-gray-700 dark:text-gray-300 text-xs font-bold uppercase tracking-wider">
-                Clasificación ABC
-              </th>
-              <th className="text-center px-4 py-4 text-gray-700 dark:text-gray-400 text-xs font-bold uppercase tracking-wider">
+            <tr className="bg-gray-50 dark:bg-[#0f1419] border-b border-gray-200 dark:border-gray-700 whitespace-nowrap">
+              {MASTER_COLUMNS.map((col) => (
+                <th
+                  key={col.id}
+                  className={cn(
+                    'px-2 py-2 text-[10px] font-black uppercase tracking-wide',
+                    col.align === 'center' ? 'text-center' : 'text-left',
+                    col.headerClass ?? 'text-gray-700 dark:text-gray-400'
+                  )}
+                >
+                  <ExcelColumnFilter
+                    label={col.label}
+                    options={collectInventoryMasterOptions(filteredData, col.id)}
+                    selected={columnFilters[col.id] ?? null}
+                    onChange={(next) => setColumnFilter(col.id, next)}
+                    align={col.align ?? 'left'}
+                    labelClassName={col.headerClass}
+                  />
+                </th>
+              ))}
+              <th className="text-center px-4 py-2 text-gray-700 dark:text-gray-400 text-[10px] font-black uppercase tracking-wide">
                 Acción
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-            {filteredData.length === 0 ? (
+            {paginatedData.length === 0 ? (
               <tr>
                 <td colSpan={9} className="px-6 py-12 text-center">
                   <Package className="w-12 h-12 text-surface-700 mx-auto mb-3" />
-                  <p className="text-surface-400">No se encontraron resultados</p>
+                  <p className="text-surface-400">
+                    {filteredData.length === 0
+                      ? 'No se encontraron resultados'
+                      : 'Ningún modelo coincide con los filtros'}
+                  </p>
                 </td>
               </tr>
             ) : (
-              filteredData.map((item) => (
+              paginatedData.map((item) => (
                 <tr
                   key={`${item.brand}-${item.model}-${item.type}`}
                   className="hover:bg-gray-50 dark:hover:bg-[#242936] transition-colors border-b border-gray-50 dark:border-gray-800/50"
@@ -466,6 +541,23 @@ export function InventoryDashboard({ data }: InventoryDashboardProps) {
             )}
           </tbody>
         </table>
+        </div>
+        <BodegaTablePagination
+          sectionKey="inventario-maestro"
+          filteredCount={columnFilteredData.length}
+          pageFrom={pageFrom}
+          pageTo={pageTo}
+          pageSize={pageSize}
+          pageSizeOptions={INVENTORY_PAGE_SIZE_OPTIONS}
+          countLabel="modelos"
+          onPageSizeChange={(size) => {
+            setPageSize(size as InventoryPageSize)
+            setPage(1)
+          }}
+          safePage={safePage}
+          totalPages={totalPages}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   )
