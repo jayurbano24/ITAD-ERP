@@ -255,7 +255,7 @@ export default function Sidebar({
                   <details
                     key={`${item.label}-${pathname}`}
                     className="group"
-                    defaultOpen={isActive}
+                    open={isActive}
                   >
                     <summary
                       className={cn(

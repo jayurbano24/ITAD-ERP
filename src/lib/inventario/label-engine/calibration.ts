@@ -9,7 +9,7 @@ import type {
   LabelPaperSpec,
   LabelPrintMarginsMm,
 } from './types'
-import { roundMm, sanitizeTransform } from './geometry'
+import { resetTransform, roundMm, sanitizeTransform } from './geometry'
 
 const CALIBRATION_V2_PREFIX = 'itad-label-print-calibration-v2'
 const CALIBRATION_V1_PREFIX = 'itad-label-print-calibration-v1'

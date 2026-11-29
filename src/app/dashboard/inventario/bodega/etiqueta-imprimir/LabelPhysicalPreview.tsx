@@ -1,6 +1,6 @@
 'use client'
 
-import type { RefObject } from 'react'
+import type { Ref } from 'react'
 import {
   CSS_PX_PER_MM,
   effectiveContentScaleFromLayout,
@@ -21,10 +21,10 @@ type LabelPhysicalPreviewProps = {
   iframeDocKey: string
   iframeHtml: string
   onIframeLoad: () => void
-  viewportRef: RefObject<HTMLDivElement | null>
-  workspaceRef: RefObject<HTMLDivElement | null>
-  paperRef: RefObject<HTMLDivElement | null>
-  iframeRef: RefObject<HTMLIFrameElement | null>
+  viewportRef: Ref<HTMLDivElement>
+  workspaceRef: Ref<HTMLDivElement>
+  paperRef: Ref<HTMLDivElement>
+  iframeRef: Ref<HTMLIFrameElement>
   overflowWarning: boolean
   designOutsidePaper: boolean
   effectiveRotationDeg: number
@@ -39,9 +39,9 @@ type LabelPhysicalPreviewProps = {
   onCenterDesign: () => void
   onExpandWorkspace: () => void
   onFullscreen: () => void
-  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
-  onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
-  onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void
+  onPointerMove: (e: React.PointerEvent<HTMLElement>) => void
+  onPointerUp: (e: React.PointerEvent<HTMLElement>) => void
   onViewportPointerDown: (e: React.PointerEvent<HTMLDivElement>) => boolean
   onViewportPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
   onViewportPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void

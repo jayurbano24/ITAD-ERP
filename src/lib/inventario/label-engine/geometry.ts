@@ -8,6 +8,7 @@ import type {
   LabelTransformOverflow,
   RotatedBoundsMm,
 } from './types'
+import { CSS_PX_PER_MM } from './types'
 
 export function effectiveRotationDeg(t: LabelContentTransform): number {
   return t.baseRotationDeg + t.fineRotationDeg
@@ -18,7 +19,7 @@ export function roundMm(n: number, decimals = 1): number {
   return Math.round(n * p) / p
 }
 
-export const CSS_PX_PER_MM = 96 / 25.4
+export { CSS_PX_PER_MM } from './types'
 
 export function cssPxToMm(px: number): number {
   return (px / 96) * 25.4

@@ -489,8 +489,15 @@ function EtiquetaImprimirContent() {
   }, [visualZoom])
 
   const centerDesignInPaper = useCallback(() => {
-    persistTransform(alignTransform(layoutRef.current.transform, paper, 'center'))
-  }, [paper, persistTransform])
+    const layout = layoutRef.current
+    const rendered = contentRenderSizeMm(layout, contentSize)
+    persistTransform(
+      alignTransform(paper, rendered, layout.transform, 'center', {
+        marginsMm: layout.marginsMm,
+        contentScale: effectiveContentScaleFromLayout(layout),
+      })
+    )
+  }, [contentSize, paper, persistTransform])
 
   const expandWorkspaceArea = useCallback(() => {
     let next = expandWorkspaceHorizontal(layoutRef.current, 10)

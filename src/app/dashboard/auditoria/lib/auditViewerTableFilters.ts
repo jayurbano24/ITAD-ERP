@@ -37,7 +37,7 @@ export function collectAuditColumnOptions(
   for (const log of logs) {
     values.add(auditLogCellValue(log, columnId))
   }
-  return [...values]
+  return Array.from(values)
 }
 
 export function auditLogMatchesColumnFilters(
