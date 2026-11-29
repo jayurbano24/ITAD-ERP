@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 'use client'
 
-import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import type { DeviceType } from '@/hooks/useDevice'
@@ -30,11 +29,15 @@ import {
   Calculator,
   ScrollText,
   Trash2,
-  X
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { logout } from '@/app/login/actions'
 import { Text } from '@/components/ui/Text'
+import {
+  isSidebarItemActive,
+  routeMatchesPathname,
+  submenuHrefKey,
+} from '@/lib/navigation/sidebarPaths'
 
 interface SidebarProps {
   device: DeviceType
@@ -79,7 +82,11 @@ export const menuItems: MenuItem[] = [
     submenu: [
       { label: 'Inventario General', href: '/dashboard/inventario/bodega', icon: Warehouse },
       { label: 'Bodega Recepción', href: '/dashboard/inventario/bodega?warehouse=BOD-REC', icon: PackageCheck },
-      { label: 'Por Reparación', href: '/dashboard/inventario/bodega?warehouse=BOD-REP&tab=diagnostico', icon: Wrench },
+      {
+        label: 'Por Reparación',
+        href: '/dashboard/inventario/bodega?warehouse=BOD-REP&view=flujo&tab=diagnostico',
+        icon: Wrench,
+      },
       { label: 'Bodega Remarketing', href: '/dashboard/inventario/bodega?warehouse=BOD-REM', icon: PackagePlus },
       { label: 'Equipos comprados', href: '/dashboard/inventario/bodega?warehouse=BOD-REM&tab=comprados', icon: ShoppingCart },
       { label: 'Bodega Valorización', href: '/dashboard/inventario/bodega?warehouse=BOD-VAL', icon: Calculator },
@@ -127,7 +134,8 @@ export const menuItems: MenuItem[] = [
     icon: ScrollText,
     href: '/dashboard/auditoria',
     submenu: [
-      { label: 'Historial', href: '/auditoria', icon: ScrollText }
+      { label: 'Historial por serie', href: '/dashboard/auditoria?tab=serie', icon: ScrollText },
+      { label: 'Bitácora global', href: '/dashboard/auditoria?tab=global', icon: ScrollText }
     ]
   },
   {
@@ -158,12 +166,6 @@ export default function Sidebar({
   companySecondaryColor
 }: SidebarProps) {
   const pathname = usePathname()
-  const [expandedMenu, setExpandedMenu] = useState<string | null>(
-    // Auto-expand if we're in a submenu
-    menuItems.find(item =>
-      item.submenu?.some(sub => pathname.startsWith(sub.href))
-    )?.href || null
-  )
 
   const brandPrimary = companyPrimaryColor || '#22c55e'
   const brandSecondary = companySecondaryColor || '#16a34a'
@@ -244,69 +246,71 @@ export default function Sidebar({
         {/* Navegación */}
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {filteredItems.map((item) => {
-            const isActive = pathname === item.href ||
-              (item.href !== '/dashboard' && pathname.startsWith(item.href))
+            const isActive = isSidebarItemActive(pathname, item)
             const hasSubmenu = item.submenu && item.submenu.length > 0
-            const isExpanded = expandedMenu === item.href
 
             return (
               <div key={item.href}>
                 {hasSubmenu ? (
-                  <>
-                    <button
-                      onClick={() => setExpandedMenu(isExpanded ? null : item.href)}
+                  <details
+                    key={`${item.label}-${pathname}`}
+                    className="group"
+                    defaultOpen={isActive}
+                  >
+                    <summary
                       className={cn(
-                        "w-full flex items-center justify-between gap-3 px-4 py-3 border-l-4 transition-all duration-200",
+                        'flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 border-l-4 transition-all duration-200 [&::-webkit-details-marker]:hidden',
                         isActive
-                          ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 border-emerald-600 dark:border-emerald-500"
-                          : "text-gray-800 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
+                          ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 border-emerald-600 dark:border-emerald-500'
+                          : 'text-gray-800 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'
                       )}
                     >
-                      <div className="flex items-center gap-3">
-                        <item.icon className="w-5 h-5" />
-                        <Text variant="body" className="font-medium">{item.label}</Text>
-                      </div>
-                      <ChevronDown className={cn(
-                        "w-4 h-4 transition-transform duration-200",
-                        isExpanded && "rotate-180"
-                      )} />
-                    </button>
-                    {/* Submenu */}
-                    {isExpanded && (
-                      <div className="mt-1 ml-4 pl-4 border-l border-surface-200 dark:border-surface-800 space-y-1">
-                        {item.submenu?.map((subItem) => {
-                          const isSubActive = pathname === subItem.href || pathname.startsWith(subItem.href)
-                          return (
-                            <Link
-                              key={subItem.href}
-                              href={subItem.href}
-                              className={cn(
-                                "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200",
-                                isSubActive
-                                  ? "bg-emerald-100/50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 font-bold"
-                                  : "text-gray-800 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white font-medium"
-                              )}
-                            >
-                              <subItem.icon className="w-4 h-4" />
-                              <span>{subItem.label}</span>
-                            </Link>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </>
+                      <span className="flex items-center gap-3 min-w-0">
+                        <item.icon className="w-5 h-5 shrink-0" />
+                        <span className="text-sm font-medium truncate">{item.label}</span>
+                      </span>
+                      <ChevronDown className="w-4 h-4 shrink-0 transition-transform duration-200 group-open:rotate-180" />
+                    </summary>
+                    <div className="mt-1 ml-4 pl-4 border-l border-gray-200 dark:border-gray-700 space-y-1 pb-1">
+                      {item.submenu?.map((subItem) => {
+                        const isSubActive = routeMatchesPathname(
+                          pathname,
+                          subItem.href
+                        )
+                        return (
+                          <Link
+                            key={`${item.label}-${submenuHrefKey(subItem.href)}-${subItem.label}`}
+                            href={subItem.href}
+                            onClick={handleLinkClick}
+                            className={cn(
+                              'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-200',
+                              isSubActive
+                                ? 'bg-emerald-100/50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 font-bold'
+                                : 'text-gray-800 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white font-medium'
+                            )}
+                          >
+                            <subItem.icon className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{subItem.label}</span>
+                          </Link>
+                        )
+                      })}
+                    </div>
+                  </details>
                 ) : (
                   <Link
                     href={item.href}
+                    onClick={handleLinkClick}
                     className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 border-l-4 transition-all duration-200",
+                      'w-full flex items-center gap-3 px-4 py-3 border-l-4 transition-all duration-200',
                       isActive
-                        ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 border-emerald-600 dark:border-emerald-500"
-                        : "text-gray-800 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white"
+                        ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-900 dark:text-emerald-400 border-emerald-600 dark:border-emerald-500'
+                        : 'text-gray-800 dark:text-gray-300 border-transparent hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'
                     )}
                   >
                     <item.icon className="w-5 h-5" />
-                    <Text variant="body" className="font-medium">{item.label}</Text>
+                    <Text variant="body" className="font-medium">
+                      {item.label}
+                    </Text>
                   </Link>
                 )}
               </div>

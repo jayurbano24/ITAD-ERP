@@ -92,7 +92,7 @@ export function getEstadoBadges(asset: FilteredAsset): ActivoEstadoBadge[] {
     })
   }
 
-  if (asset.status === 'ready_for_sale' && asset.status !== 'sold') {
+  if (asset.status === 'ready_for_sale') {
     badges.push({
       key: 'rfs',
       label: 'LISTO PARA VENTA',

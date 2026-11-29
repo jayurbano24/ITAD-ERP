@@ -17,6 +17,9 @@ function formatAuthErrorMessage(message: string): string {
   if (normalized === 'Email not confirmed') {
     return 'Confirma tu correo antes de iniciar sesión.'
   }
+  if (/fetch failed|failed to fetch|connect timeout|econnreset|und_err_connect/i.test(normalized)) {
+    return 'No se pudo conectar con Supabase (autenticación en la nube). Revise internet, firewall, VPN o proxy; luego recargue e intente de nuevo.'
+  }
   return normalized
 }
 
@@ -67,6 +70,10 @@ export async function login(formData: FormData) {
 
   if (profileError) {
     console.error('Error updating profile session:', profileError)
+    await supabase.auth.signOut()
+    redirect(
+      `/?error=LoginFailed&message=${encodeURIComponent('No se pudo registrar la sesión. Intente de nuevo.')}`
+    )
   }
 
   // Establecer cookie de dispositivo para validación en middleware

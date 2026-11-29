@@ -3,8 +3,15 @@
 import Link from 'next/link'
 import { Radar, Wrench, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import RepairStageBoard, { type RepairBoardRow } from './RepairStageBoard'
 
 export type RepairStageTab = 'diagnostico' | 'reparacion' | 'control_calidad'
+
+const STAGE_HEADING: Record<RepairStageTab, string> = {
+  diagnostico: 'diagnóstico',
+  reparacion: 'reparación',
+  control_calidad: 'control de calidad',
+}
 
 const TABS: Array<{
   key: RepairStageTab
@@ -36,14 +43,17 @@ export default function RepairStageTabs({
   activeTab,
   counts,
   search,
+  boardRows,
 }: {
   activeTab: RepairStageTab
   counts: Record<RepairStageTab, number>
   search?: string
+  boardRows: RepairBoardRow[]
 }) {
   const hrefFor = (tab: RepairStageTab) => {
     const p = new URLSearchParams()
     p.set('warehouse', 'BOD-REP')
+    p.set('view', 'flujo')
     p.set('tab', tab)
     if (search) p.set('search', search)
     return `/dashboard/inventario/bodega?${p.toString()}`
@@ -86,6 +96,16 @@ export default function RepairStageTabs({
           Abrir Taller
         </Link>
       </div>
+
+      <section className="pt-1 space-y-2" aria-labelledby="repair-flow-heading">
+        <h2
+          id="repair-flow-heading"
+          className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 pl-0.5"
+        >
+          Flujo por etapa · {STAGE_HEADING[activeTab]}
+        </h2>
+        <RepairStageBoard rows={boardRows} stage={activeTab} />
+      </section>
     </div>
   )
 }

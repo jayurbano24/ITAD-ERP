@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useFormStatus } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import {
   Recycle,
   Lock,
@@ -15,7 +16,8 @@ import {
   Truck,
   HardDrive,
   BarChart3,
-  AlertCircle
+  AlertCircle,
+  UserPlus,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { login } from '@/app/login/actions'
@@ -62,12 +64,20 @@ function ErrorMessage() {
     const messageParam = searchParams.get('message')
 
     if (errorParam) {
-      if (errorParam === 'LoginFailed') {
+      if (errorParam === 'SessionInvalidated') {
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('deviceId')
+        }
+        setError(
+          messageParam ||
+            'Tu sesión se cerró porque la cuenta inició en otro dispositivo. Vuelve a ingresar.'
+        )
+      } else if (errorParam === 'LoginFailed') {
         setError(messageParam || 'Credenciales incorrectas. Verifica tu email y contraseña.')
       } else if (errorParam === 'MissingCredentials') {
         setError('Por favor ingresa tu usuario o correo y contraseña.')
       } else {
-        setError('Ocurrió un error. Intenta de nuevo.')
+        setError(messageParam || 'Ocurrió un error. Intenta de nuevo.')
       }
     }
   }, [searchParams])
@@ -261,6 +271,17 @@ export default function LoginPanel({ companyName, companyTagline, style }: Login
 
               <SubmitButton />
             </form>
+
+            <Link
+              href="/login/nuevo-usuario"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-surface-700 bg-surface-950/60 px-4 py-3 text-sm font-semibold text-surface-200 transition-colors hover:border-brand-500/50 hover:bg-brand-500/10 hover:text-white"
+            >
+              <UserPlus className="w-4 h-4 text-brand-400" />
+              Crear usuario del sistema
+            </Link>
+            <p className="mt-2 text-center text-[11px] text-surface-500">
+              Solo Super Admin — validación con tu cuenta actual.
+            </p>
 
             <div className="relative my-8">
               <div className="absolute inset-0 flex items-center">

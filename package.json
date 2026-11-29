@@ -9,7 +9,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:reception": "npx tsx --test scripts/test-reception-serial-validation.ts"
+    "test:reception": "npx tsx --test scripts/test-reception-serial-validation.ts",
+    "test:label-geometry": "npx tsx --test scripts/test-label-geometry.ts",
+    "test:label-dom": "npx tsx --test scripts/test-label-dom-apply.ts",
+    "test:label": "npm run test:label-geometry && npm run test:label-dom && npm run test:label-instanceof",
+    "test:label-instanceof": "npx tsx --test scripts/test-label-instanceof-regression.ts",
+    "test:e2e:label": "playwright test e2e/label-editor-gate.spec.ts",
+    "test:label-gate": "npm run test:label && npm run test:e2e:label"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -42,6 +48,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/bwip-js": "^3.2.3",
     "@types/node": "^20.17.9",
     "@types/papaparse": "^5.5.2",
@@ -50,6 +57,7 @@
     "autoprefixer": "^10.4.24",
     "eslint": "^8.57.1",
     "eslint-config-next": "14.2.18",
+    "linkedom": "^0.18.15",
     "postcss": "^8.5.6",
     "tailwindcss": "^3.4.19",
     "typescript": "^5.7.2"

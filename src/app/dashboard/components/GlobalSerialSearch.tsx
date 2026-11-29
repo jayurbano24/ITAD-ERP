@@ -4,20 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2, Search, Warehouse, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-
-type SerialSearchResult = {
-  id: string
-  serial: string
-  internalTag: string | null
-  manufacturer: string | null
-  model: string | null
-  assetType: string | null
-  status: string
-  statusLabel: string
-  warehouseCode: string | null
-  warehouseName: string | null
-  href: string
-}
+import { fetchGlobalSerialSearch } from '@/lib/inventario/fetchGlobalSerialSearch'
+import type { GlobalSerialSearchResult } from '@/lib/inventario/globalSerialSearch.types'
 
 type GlobalSerialSearchProps = {
   /** Barra compacta en el header del layout */
@@ -33,7 +21,7 @@ export default function GlobalSerialSearch({
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [results, setResults] = useState<SerialSearchResult[]>([])
+  const [results, setResults] = useState<GlobalSerialSearchResult[]>([])
   const rootRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -47,15 +35,19 @@ export default function GlobalSerialSearch({
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/inventario/serial-search?q=${encodeURIComponent(q)}`)
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.error || 'Error al buscar')
+      const data = await fetchGlobalSerialSearch(q)
+      if (data.error) {
+        throw new Error(data.error)
       }
-      setResults(data.results ?? [])
+      setResults(data.results)
     } catch (e) {
       setResults([])
-      setError(e instanceof Error ? e.message : 'Error al buscar')
+      const msg = e instanceof Error ? e.message : 'Error al buscar'
+      setError(
+        msg.includes('<!DOCTYPE') || msg.includes('Unexpected token')
+          ? 'No se pudo conectar con el buscador. Recargue la página o actualice el despliegue.'
+          : msg
+      )
     } finally {
       setLoading(false)
     }

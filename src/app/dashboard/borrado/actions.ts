@@ -2,7 +2,10 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-const RECEIVING_WAREHOUSE_CODE = 'BOD-REC'
+import {
+  WAREHOUSE_RECEIVING,
+  WAREHOUSE_REPAIR,
+} from '@/lib/inventario/warehouseCodes'
 
 // Tipos
 export type AssetStatus = 'pending_reception' | 'received' | 'diagnosing' | 'wiping' | 'wiped' | 'ready_for_sale' | 'sold' | 'scrapped'
@@ -341,7 +344,7 @@ export async function startWipeProcess(assetId: string): Promise<{ success: bool
     const { data: warehouses, error: warehousesError } = await supabase
       .from('warehouses')
       .select('id, code')
-      .in('code', [RECEIVING_WAREHOUSE_CODE, REPAIR_WAREHOUSE_CODE])
+      .in('code', [WAREHOUSE_RECEIVING, WAREHOUSE_REPAIR])
 
     if (warehousesError) {
       console.error('Error fetching warehouses para traslado de borrado:', warehousesError)

@@ -86,23 +86,23 @@ export async function GET(req: Request) {
       }
     }
 
-    // Audit logs ligados al asset (schema real: record_id / changed_at)
+    // Audit logs ligados al asset (modelo moderno: asset_id + created_at)
     const { data: audits } = await supabase
       .from('audit_logs')
-      .select('id, action, table_name, description, changed_at')
-      .eq('record_id', asset.id)
-      .order('changed_at', { ascending: false })
+      .select('id, action, module, description, created_at')
+      .eq('asset_id', asset.id)
+      .order('created_at', { ascending: false })
       .limit(50)
 
     if (Array.isArray(audits)) {
       for (const a of audits) {
         history.push({
           id: a.id,
-          fecha: a.changed_at,
+          fecha: a.created_at,
           estado: a.action || null,
           bodega: 'N/A',
           accion: a.action || 'AUDIT',
-          modulo: a.table_name || 'SISTEMA',
+          modulo: a.module || 'SISTEMA',
           comentario: a.description || 'N/A',
           diagnostico: 'N/A',
           reparacion: 'N/A',

@@ -3,6 +3,7 @@ import { Layers, Search } from 'lucide-react'
 import { WAREHOUSE_LABELS } from '@/lib/inventario/warehouseCodes'
 import type { RemarketingTab } from './RemarketingTabs'
 import type { RepairStageKey } from '../actions'
+import type { RepairWarehouseView } from './RepairWarehouseViewTabs'
 
 type WarehouseOption = { id: string; code: string; name: string }
 
@@ -18,6 +19,7 @@ export type BodegaFilterBarProps = {
   isRepairWarehouse: boolean
   remTab: RemarketingTab
   repairTab: RepairStageKey
+  repairView: RepairWarehouseView
   warehouses: WarehouseOption[]
   gradeOptions: string[]
   gradeLabels: Record<string, string>
@@ -34,6 +36,7 @@ export default function BodegaFilterBar({
   isRepairWarehouse,
   remTab,
   repairTab,
+  repairView,
   warehouses,
   gradeOptions,
   gradeLabels,
@@ -42,7 +45,11 @@ export default function BodegaFilterBar({
   const clearHref = `/dashboard/inventario/bodega${
     warehouseFilter
       ? `?warehouse=${warehouseFilter}${
-          isRemarketing ? `&tab=${remTab}` : isRepairWarehouse ? `&tab=${repairTab}` : ''
+          isRemarketing
+            ? `&tab=${remTab}`
+            : isRepairWarehouse
+              ? `&tab=${repairTab}&view=${repairView}`
+              : ''
         }`
       : ''
   }`
@@ -95,7 +102,12 @@ export default function BodegaFilterBar({
               <>
                 <input type="hidden" name="warehouse" value={warehouseFilter || ''} />
                 {isRemarketing && <input type="hidden" name="tab" value={remTab} />}
-                {isRepairWarehouse && <input type="hidden" name="tab" value={repairTab} />}
+                {isRepairWarehouse && (
+                  <>
+                    <input type="hidden" name="tab" value={repairTab} />
+                    <input type="hidden" name="view" value={repairView} />
+                  </>
+                )}
                 <div
                   className="h-9 flex items-center w-full bg-white dark:bg-[#0f1419] border border-gray-200 dark:border-gray-800 rounded-lg px-2.5 text-xs font-semibold text-gray-900 dark:text-white truncate"
                   aria-readonly

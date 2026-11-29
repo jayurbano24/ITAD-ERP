@@ -13,3 +13,19 @@ if (!supabaseConfig.url || !supabaseConfig.anonKey) {
   console.error('⚠️ Supabase configuration is missing')
 }
 
+/** Red lenta/VPN: undici corta a ~10s; en dev permitir más tiempo hasta Supabase. */
+export function supabaseFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const timeoutMs =
+    process.env.SUPABASE_FETCH_TIMEOUT_MS != null
+      ? Number(process.env.SUPABASE_FETCH_TIMEOUT_MS)
+      : process.env.NODE_ENV === 'development'
+        ? 45_000
+        : 20_000
+  const signal =
+    init?.signal ??
+    (typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined)
+  return fetch(input, { ...init, signal })
+}
+

@@ -1,13 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
 'use client'
 
-import { X, Printer, Info } from 'lucide-react'
+import { X, Printer } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { TECHCORPS_LETTERHEAD } from '@/lib/ventas/techcorpsLetterhead'
 import {
   PRODUCT_LABEL_PRINTERS,
-  buildProductLabelPrintDocument,
+  openLabelPrintSession,
   getProductLabelPrinterProfile,
+  labelPreviewHeightPx,
   labelPreviewWidthPx,
   loadProductLabelPrinterPreference,
   saveProductLabelPrinterPreference,
@@ -30,7 +31,7 @@ type ProductLabelModalProps = {
 
 export default function ProductLabelModal({ asset, onClose }: ProductLabelModalProps) {
   const [barcodeUrl, setBarcodeUrl] = useState<string>('')
-  const [printerId, setPrinterId] = useState<ProductLabelPrinterId>('dymo-30256')
+  const [printerId, setPrinterId] = useState<ProductLabelPrinterId>('tsc-50x25')
 
   useEffect(() => {
     setPrinterId(loadProductLabelPrinterPreference())
@@ -52,6 +53,7 @@ export default function ProductLabelModal({ asset, onClose }: ProductLabelModalP
   const diskLabel = formatDiskLabel(specs)
   const profile = getProductLabelPrinterProfile(printerId)
   const previewWidth = labelPreviewWidthPx(profile)
+  const previewHeight = labelPreviewHeightPx(profile)
 
   const handlePrinterChange = (id: ProductLabelPrinterId) => {
     setPrinterId(id)
@@ -60,30 +62,11 @@ export default function ProductLabelModal({ asset, onClose }: ProductLabelModalP
 
   const handlePrint = () => {
     if (!barcodeUrl) return
-
-    const origin = window.location.origin
-    const brandLogoSrc = `${origin}${TECHCORPS_LETTERHEAD.logoPrintSrc}`
-    const barcodeAbsoluteUrl = barcodeUrl.startsWith('http') ? barcodeUrl : `${origin}${barcodeUrl}`
-
-    const html = buildProductLabelPrintDocument({
-      asset: { ...asset, hardwareSpecs: specs },
-      barcodeAbsoluteUrl,
-      brandLogoSrc,
+    openLabelPrintSession({
+      mode: 'asset',
       printerId,
+      asset: { ...asset, hardwareSpecs: specs, specifications: asset.specifications ?? null },
     })
-
-    const printWindow = window.open('', '_blank', 'width=480,height=640')
-    if (!printWindow) {
-      alert('Permita ventanas emergentes para imprimir la etiqueta.')
-      return
-    }
-    printWindow.document.open()
-    printWindow.document.write(html)
-    printWindow.document.close()
-    printWindow.focus()
-    window.setTimeout(() => {
-      printWindow.print()
-    }, 450)
   }
 
   return (
@@ -118,17 +101,30 @@ export default function ProductLabelModal({ asset, onClose }: ProductLabelModalP
           </select>
         </label>
 
-        <div className="flex gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-100 leading-snug">
-          <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-400" />
-          <p>{profile.driverHint}</p>
-        </div>
-
         <div
           id="label-print-content"
           className="mx-auto border-2 border-surface-700 rounded-2xl p-3 bg-white text-black"
-          style={{ width: previewWidth, maxWidth: '100%', fontSize: profile.compact ? '9px' : '11px' }}
+          style={{
+            width: previewWidth,
+            height: previewHeight,
+            maxWidth: '100%',
+            overflow: 'hidden',
+            fontSize:
+              profile.heightMm !== null && profile.heightMm <= 25
+                ? '8px'
+                : profile.compact
+                  ? '9px'
+                  : '11px',
+          }}
         >
-          <div className="flex justify-center pb-2 mb-2 border-b border-gray-300">
+          <div
+            className="flex justify-center pb-2 mb-2 border-b border-gray-300"
+            style={
+              profile.printRotate90 && profile.leadingGapMm
+                ? { paddingTop: `${profile.leadingGapMm}mm` }
+                : undefined
+            }
+          >
             <img
               src={TECHCORPS_LETTERHEAD.logoPrintSrc}
               alt="Techcorp TC"

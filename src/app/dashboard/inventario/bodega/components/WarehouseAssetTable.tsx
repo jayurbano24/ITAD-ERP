@@ -36,6 +36,7 @@ import { ProjectBulkDiagnosisModal } from './ProjectBulkDiagnosisModal'
 import WarehouseTableScrollArea from './WarehouseTableScrollArea'
 import BodegaTablePagination from './BodegaTablePagination'
 import {
+  BODEGA_PAGE_SIZE_OPTIONS,
   DEFAULT_BODEGA_PAGE_SIZE,
   type BodegaPageSize,
 } from '../lib/tablePagination'
@@ -2598,7 +2599,11 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
             pageFrom={pageFrom}
             pageTo={pageTo}
             pageSize={pageSize}
-            onPageSizeChange={setPageSize}
+            onPageSizeChange={(size) => {
+              if ((BODEGA_PAGE_SIZE_OPTIONS as readonly number[]).includes(size)) {
+                setPageSize(size as BodegaPageSize)
+              }
+            }}
             safePage={safePage}
             totalPages={totalPages}
             onPageChange={(page) => setSectionPage(section.key, page)}

@@ -7,6 +7,7 @@ import type { FilteredAsset } from '../actions'
 import ExcelColumnFilter from '../../bodega/components/ExcelColumnFilter'
 import BodegaTablePagination from '../../bodega/components/BodegaTablePagination'
 import {
+  BODEGA_PAGE_SIZE_OPTIONS,
   DEFAULT_BODEGA_PAGE_SIZE,
   type BodegaPageSize,
 } from '../../bodega/lib/tablePagination'
@@ -256,7 +257,9 @@ export default function ActivosTable({ assets }: ActivosTableProps) {
         pageTo={pageTo}
         pageSize={pageSize}
         onPageSizeChange={(size) => {
-          setPageSize(size)
+          if ((BODEGA_PAGE_SIZE_OPTIONS as readonly number[]).includes(size)) {
+            setPageSize(size as BodegaPageSize)
+          }
           setPage(1)
         }}
         safePage={safePage}

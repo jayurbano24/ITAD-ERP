@@ -1,11 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Calendar, Filter, Search, User, Clock, FileText, ArrowRight, Activity, CalendarDays } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Badge, type BadgeVariant } from '@/components/ui/Badge';
 import { SearchInput } from '@/components/ui/SearchInput';
+import { HistorialPorSerie } from './_components/HistorialPorSerie';
+import { AuditoriaViewer } from '../admin/auditoria/components/AuditoriaViewer';
 
 type AuditLog = {
   id: string;
@@ -22,7 +25,11 @@ type AuditLog = {
 };
 
 export default function AuditoriaPage() {
+  const searchParams = useSearchParams();
+  const moduleTab = searchParams.get('tab');
+
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchType, setSearchType] = useState('STANDARD');
   const [filters, setFilters] = useState({
@@ -52,6 +59,14 @@ export default function AuditoriaPage() {
       const response = await fetch(`/api/audit/logs?${params}`);
       const result = await response.json();
 
+      if (!response.ok) {
+        setLoadError(result.error || 'No se pudo cargar la bitácora');
+        setLogs([]);
+        setTotalPages(1);
+        return;
+      }
+
+      setLoadError(null);
       if (result.data) {
         setLogs(result.data);
         setTotalPages(result.pagination.totalPages);
@@ -332,6 +347,29 @@ export default function AuditoriaPage() {
     );
   };
 
+  if (moduleTab === 'serie') {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-surface-950 transition-colors">
+        <PageHeader
+          icon={Activity}
+          title="Historial por serie"
+          subtitle="Estado actual y eventos de auditoría por número de serie o IMEI"
+        />
+        <div className="p-8 max-w-[1600px] mx-auto">
+          <HistorialPorSerie />
+        </div>
+      </div>
+    );
+  }
+
+  if (moduleTab === 'global') {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-surface-950 transition-colors px-4 py-4 md:px-6 max-w-[1600px] mx-auto">
+        <AuditoriaViewer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-surface-950 transition-colors">
       <PageHeader
@@ -435,6 +473,11 @@ export default function AuditoriaPage() {
 
         {/* Results Area */}
         <main className="space-y-8">
+          {loadError && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 px-6 py-4 text-sm font-medium text-rose-800 dark:text-rose-300">
+              {loadError}
+            </div>
+          )}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-32 text-gray-400 dark:text-surface-600 bg-white dark:bg-surface-900/30 rounded-[3rem] border border-gray-100 dark:border-surface-800 transition-all">
               <div className="w-12 h-12 border-4 border-brand-500/20 border-t-brand-500 rounded-full animate-spin mb-6" />

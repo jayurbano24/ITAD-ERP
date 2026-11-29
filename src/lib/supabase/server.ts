@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
-import { supabaseConfig } from './config'
+import { supabaseConfig, supabaseFetch } from './config'
 
 /**
  * Cliente de Supabase para el servidor (Server Components, Route Handlers, Server Actions)
@@ -13,6 +13,7 @@ export async function createClient() {
     supabaseConfig.url,
     supabaseConfig.anonKey,
     {
+      global: { fetch: supabaseFetch },
       cookies: {
         getAll() {
           return cookieStore.getAll()

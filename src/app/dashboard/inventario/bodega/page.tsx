@@ -14,7 +14,9 @@ import BodegaFilterBar from './components/BodegaFilterBar'
 import ExcelExportButton from './components/ExcelExportButton'
 import RemarketingTabs, { type RemarketingTab } from './components/RemarketingTabs'
 import RepairStageTabs from './components/RepairStageTabs'
-import RepairStageBoard from './components/RepairStageBoard'
+import RepairWarehouseViewTabs, {
+  type RepairWarehouseView,
+} from './components/RepairWarehouseViewTabs'
 import ProjectCostSummary from './components/ProjectCostSummary'
 import {
   buildRemarketingProjectCostRows,
@@ -46,6 +48,8 @@ type WarehouseFilterParams = {
   /** Varias series (texto pegado o separado por comas) */
   serials?: string
   tab?: string
+  /** BOD-REP: flujo por etapa vs inventario */
+  view?: string
 }
 
 export const dynamic = 'force-dynamic'
@@ -162,6 +166,7 @@ export default async function BodegaPage({
     search: searchTerm,
     serials: serialsRaw,
     tab: tabParam,
+    view: viewParam,
   } = searchParams
   const serialTokens = parseSerialFilterList(serialsRaw)
   const isRemarketing = warehouseFilter === 'BOD-REM'
@@ -180,6 +185,8 @@ export default async function BodegaPage({
     (tabParam === 'reparacion' || tabParam === 'control_calidad' || tabParam === 'diagnostico')
       ? tabParam
       : 'diagnostico'
+  const repairView: RepairWarehouseView =
+    isRepairWarehouse && viewParam === 'inventario' ? 'inventario' : 'flujo'
 
   const [allAssets, warehouses, repairBoard] = await Promise.all([
     getWarehouseAssets(),
@@ -432,6 +439,7 @@ export default async function BodegaPage({
         isRepairWarehouse={isRepairWarehouse}
         remTab={remTab}
         repairTab={repairTab}
+        repairView={repairView}
         warehouses={warehouses}
         gradeOptions={gradeOptions}
         gradeLabels={gradeLabels}
@@ -476,26 +484,33 @@ export default async function BodegaPage({
       )}
 
       {isRepairWarehouse && repairBoard && (
-        <div className="space-y-3">
-          <RepairStageTabs
-            activeTab={repairTab}
-            counts={repairBoard.counts}
+        <div className="space-y-4">
+          <RepairWarehouseViewTabs
+            activeView={repairView}
+            stageTab={repairTab}
+            flowCount={repairRowsForTab.length}
+            inventoryCount={filteredAssets.length}
             search={searchTerm}
+            serials={serialsRaw}
           />
+          {repairView === 'flujo' ? (
+            <RepairStageTabs
+              activeTab={repairTab}
+              counts={repairBoard.counts}
+              search={searchTerm}
+              boardRows={repairRowsForTab}
+            />
+          ) : (
+            <WarehouseAssetTable
+              sections={warehouseSections}
+              unified={isGeneralInventory}
+            />
+          )}
         </div>
       )}
 
-      {remTab !== 'proyectos' && (
+      {!isRepairWarehouse && remTab !== 'proyectos' && (
         <WarehouseAssetTable sections={warehouseSections} unified={isGeneralInventory} />
-      )}
-
-      {isRepairWarehouse && repairBoard && (
-        <div className="space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 pl-1">
-            Flujo por etapa · {repairTab.replace('_', ' ')}
-          </p>
-          <RepairStageBoard rows={repairRowsForTab} stage={repairTab} />
-        </div>
       )}
 
       {isRemarketing &&

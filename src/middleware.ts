@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { supabaseFetch } from '@/lib/supabase/config'
 
 // Configuración de Supabase para middleware (no puede importar desde ./lib)
 const supabaseConfig = {
@@ -24,6 +25,7 @@ export async function middleware(request: NextRequest) {
     supabaseConfig.url,
     supabaseConfig.anonKey,
     {
+      global: { fetch: supabaseFetch },
       cookies: {
         getAll() {
           return request.cookies.getAll()
@@ -41,10 +43,15 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Refrescar sesión si existe
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  let user: { id: string } | null = null
+  try {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser()
+    user = authUser
+  } catch (err) {
+    console.warn('[middleware] Supabase no alcanzable; se continúa sin sesión.', err)
+  }
 
   // Rutas protegidas - redirigir a login si no hay usuario
   const protectedRoutes = ['/dashboard', '/inventory', '/tickets', '/admin']
@@ -52,16 +59,27 @@ export async function middleware(request: NextRequest) {
     request.nextUrl.pathname.startsWith(route)
   )
 
+  const enforceSingleSession =
+    process.env.ENFORCE_SINGLE_SESSION === 'true' ||
+    (process.env.ENFORCE_SINGLE_SESSION !== 'false' &&
+      process.env.NODE_ENV === 'production')
+
   if (user && isProtectedRoute && !isServerAction) {
-    // 1. CONTROL DE SESIÓN ÚNICA (PC vs PC)
+    // 1. CONTROL DE SESIÓN ÚNICA (PC vs PC) — desactivado en desarrollo local por defecto
     const deviceId = request.cookies.get('device-id')?.value
 
     // Obtener perfil para verificar deviceId y rol
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('current_device_id, role')
-      .eq('id', user.id)
-      .single()
+    let profile: { current_device_id: string | null; role: string } | null = null
+    try {
+      const { data } = await supabase
+        .from('profiles')
+        .select('current_device_id, role')
+        .eq('id', user.id)
+        .single()
+      profile = data
+    } catch (err) {
+      console.warn('[middleware] No se pudo leer perfil (red/Supabase).', err)
+    }
 
     if (profile) {
       const profileDevice = profile.current_device_id || null
@@ -74,7 +92,12 @@ export async function middleware(request: NextRequest) {
           path: '/',
           maxAge: 60 * 60 * 24 * 7,
         })
-      } else if (profileDevice && deviceId && profileDevice !== deviceId) {
+      } else if (
+        enforceSingleSession &&
+        profileDevice &&
+        deviceId &&
+        profileDevice !== deviceId
+      ) {
         console.warn(`Sesión invalidada para el usuario ${user.id}: ID de dispositivo no coincide.`)
 
         await supabase.auth.signOut()
@@ -82,10 +105,27 @@ export async function middleware(request: NextRequest) {
         const url = request.nextUrl.clone()
         url.pathname = '/'
         url.searchParams.set('error', 'SessionInvalidated')
-        url.searchParams.set('message', 'Tu cuenta ha iniciado sesión en otro dispositivo.')
+        url.searchParams.set(
+          'message',
+          'Tu cuenta ha iniciado sesión en otro dispositivo.'
+        )
         const response = NextResponse.redirect(url)
         response.cookies.delete('device-id')
         return response
+      } else if (
+        !enforceSingleSession &&
+        profileDevice &&
+        deviceId &&
+        profileDevice !== deviceId
+      ) {
+        // Dev / multi-entorno: alinear cookie con el navegador actual sin cerrar sesión
+        supabaseResponse.cookies.set('device-id', deviceId, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          path: '/',
+          maxAge: 60 * 60 * 24 * 7,
+        })
       }
 
       // 2. PROTECCIÓN POR ROLES (RBAC)
