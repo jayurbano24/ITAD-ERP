@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ExternalLink, Package } from 'lucide-react'
+import { useToast } from '@/context/ToastContext'
 import type { RepairStageTab } from './RepairStageTabs'
 import ExcelColumnFilter from './ExcelColumnFilter'
 import BodegaTablePagination from './BodegaTablePagination'
@@ -49,6 +51,9 @@ export default function RepairStageBoard({
   rows: RepairBoardRow[]
   stage: RepairStageTab
 }) {
+  const router = useRouter()
+  const { toast } = useToast()
+  const [sendingToRemarketingId, setSendingToRemarketingId] = useState<string | null>(null)
   const [columnFilters, setColumnFilters] = useState<Record<string, Set<string> | null>>({})
   const [sortState, setSortState] = useState<{
     columnId: RepairBoardColumnId
@@ -89,6 +94,42 @@ export default function RepairStageBoard({
   const pageFrom = filteredRows.length === 0 ? 0 : (safePage - 1) * pageSize + 1
   const pageTo = Math.min(safePage * pageSize, filteredRows.length)
   const pagedRows = filteredRows.slice((safePage - 1) * pageSize, safePage * pageSize)
+
+  const sendToRemarketing = useCallback(
+    async (row: RepairBoardRow) => {
+      const confirmed = window.confirm(
+        `¿Enviar ${row.serial} directamente a Bodega Remarketing?\n\nEl equipo saldrá del flujo de reparación. Si tiene OS abierta, se cerrará como enviado a venta.`
+      )
+      if (!confirmed) return
+
+      setSendingToRemarketingId(row.assetId)
+      try {
+        const response = await fetch('/api/inventario/bodega/send-to-remarketing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assetIds: [row.assetId] }),
+        })
+        const result = await response.json()
+        if (!response.ok) {
+          throw new Error(result.error || 'No se pudo enviar a Remarketing')
+        }
+
+        toast.success(
+          'Enviado a Remarketing',
+          result.message ||
+            `${row.serial} trasladado a BOD-REM${
+              result.workOrdersClosed ? ` · OS cerrada(s): ${result.workOrdersClosed}` : ''
+            }`
+        )
+        router.refresh()
+      } catch (error) {
+        toast.error('Error', error instanceof Error ? error.message : 'Error al enviar')
+      } finally {
+        setSendingToRemarketingId(null)
+      }
+    },
+    [router, toast]
+  )
 
   const columnOptions = useMemo(() => {
     const opts: Record<RepairBoardColumnId, string[]> = {
@@ -184,22 +225,33 @@ export default function RepairStageBoard({
                     {repairStageLabel(row.stage)}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {row.workOrderId ? (
-                      <Link
-                        href={`/dashboard/taller?wo=${row.workOrderId}`}
-                        className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-600 hover:text-emerald-500"
+                    <div className="inline-flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:justify-end">
+                      {row.workOrderId ? (
+                        <Link
+                          href={`/dashboard/taller?wo=${row.workOrderId}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-600 hover:text-emerald-500"
+                        >
+                          Taller
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/dashboard/taller"
+                          className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-600"
+                        >
+                          Crear OS
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        disabled={sendingToRemarketingId === row.assetId}
+                        onClick={() => sendToRemarketing(row)}
+                        className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-indigo-600 hover:text-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Taller
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </Link>
-                    ) : (
-                      <Link
-                        href="/dashboard/taller"
-                        className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-600"
-                      >
-                        Crear OS
-                      </Link>
-                    )}
+                        <Package className="w-3.5 h-3.5" />
+                        {sendingToRemarketingId === row.assetId ? 'Enviando…' : 'Remarketing'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

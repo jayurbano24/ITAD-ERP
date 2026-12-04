@@ -269,10 +269,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 <span className="text-red-400 font-semibold">(-) Costo de Adquisición</span>
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="acquisition" 
                     currentAmount={pnl.acquisition_cost} 
-                    label="Editar"
+                    label="Costo de Adquisición"
                   />
                 </span>
               </td>
@@ -287,10 +288,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 (-) Logística / Flete
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="logistics" 
                     currentAmount={pnl.logistics_cost} 
-                    label="Editar"
+                    label="Logística / Flete"
                   />
                 </span>
               </td>
@@ -305,10 +307,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 (-) Costo Repuestos
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="parts" 
                     currentAmount={pnl.parts_cost} 
-                    label="Editar"
+                    label="Costo Repuestos"
                   />
                 </span>
               </td>
@@ -323,10 +326,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 (-) Mano de Obra
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="labor" 
                     currentAmount={pnl.labor_cost} 
-                    label="Editar"
+                    label="Mano de Obra"
                   />
                 </span>
               </td>
@@ -341,10 +345,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 (-) Borrado de Datos
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="data_wipe" 
                     currentAmount={pnl.data_wipe_cost} 
-                    label="Editar"
+                    label="Borrado de Datos"
                   />
                 </span>
               </td>
@@ -359,10 +364,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                 (-) Inversión en Marketing
                 <span className="ml-3">
                   <EditExpenseButton 
-                    batchId={pnl.batch_id} 
+                    batchId={pnl.batch_id}
+                    batchLabel={pnl.batch_number}
                     type="marketing" 
                     currentAmount={pnl.marketing_cost} 
-                    label="Editar"
+                    label="Inversión en Marketing"
                   />
                 </span>
               </td>
@@ -378,10 +384,11 @@ export default async function LotPnLPage({ params }: PageProps) {
                   (-) Otros Gastos
                   <span className="ml-3">
                     <EditExpenseButton 
-                      batchId={pnl.batch_id} 
+                      batchId={pnl.batch_id}
+                      batchLabel={pnl.batch_number}
                       type="other" 
                       currentAmount={pnl.other_costs} 
-                      label="Editar"
+                      label="Otros Gastos"
                     />
                   </span>
                 </td>

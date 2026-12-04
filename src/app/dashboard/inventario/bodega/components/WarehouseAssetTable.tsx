@@ -718,6 +718,8 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
   const [editKeyboardVersion, setEditKeyboardVersion] = useState('')
   const [editReceptionNotes, setEditReceptionNotes] = useState('')
   const [savingReception, setSavingReception] = useState(false)
+  const [bulkCharacteristicsOpen, setBulkCharacteristicsOpen] = useState(false)
+  const [savingBulkCharacteristics, setSavingBulkCharacteristics] = useState(false)
 
   const handleToggleColumn = useCallback((id: string) => {
     setVisibleColumns(prev => ({ ...prev, [id]: !prev[id] }));
@@ -771,8 +773,31 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
     [processorCatalog, editProcessorBrand]
   )
 
+  const resetCharacteristicsForm = useCallback(() => {
+    setEditColor('')
+    setEditR2Applicability('')
+    setEditDataSanitization('')
+    setEditClassificationF('')
+    setEditClassificationC('')
+    setEditAssetType('')
+    setEditProcessorBrand('')
+    setEditProcessorFamily('')
+    setEditProcessorGeneration('')
+    setEditProcessor('')
+    setNewProcessorDraft('')
+    setProcessorCatalog([])
+    setEditRamCapacity('')
+    setEditRamType('')
+    setEditDiskCapacity('')
+    setEditDiskType('')
+    setEditScreenSize('')
+    setEditKeyboardType('')
+    setEditKeyboardVersion('')
+    setEditReceptionNotes('')
+  }, [])
+
   useEffect(() => {
-    if (!editingReception) {
+    if (!editingReception && !bulkCharacteristicsOpen) {
       setProcessorCatalog([])
       return
     }
@@ -807,7 +832,7 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
     return () => {
       cancelled = true
     }
-  }, [editingReception])
+  }, [editingReception, bulkCharacteristicsOpen])
 
   const [selectedAsset, setSelectedAsset] = useState<WarehouseAssetRow | null>(null)
   const [isRemovingAsset, setIsRemovingAsset] = useState<string | null>(null)
@@ -918,6 +943,7 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
       setSelectedAssetIds(new Set())
       setSelectedSalesPriceOpen(false)
       setSelectedSalesPrice('')
+      setBulkCharacteristicsOpen(false)
     } else {
       setIsSelectionMode(true)
     }
@@ -1137,6 +1163,7 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
   }, [sections, selectedAssetIds, downloadSelectedExcel, toast])
 
   const openReceptionEditor = useCallback((asset: WarehouseAssetRow) => {
+    setBulkCharacteristicsOpen(false)
     setEditingReception(asset)
     setEditColor(asset.color || '')
     setEditR2Applicability(asset.inputClassifications?.r2Applicability || '')
@@ -1172,27 +1199,19 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
 
   const closeReceptionEditor = useCallback(() => {
     setEditingReception(null)
-    setEditColor('')
-    setEditR2Applicability('')
-    setEditDataSanitization('')
-    setEditClassificationF('')
-    setEditClassificationC('')
-    setEditAssetType('')
-    setEditProcessorBrand('')
-    setEditProcessorFamily('')
-    setEditProcessorGeneration('')
-    setEditProcessor('')
-    setNewProcessorDraft('')
-    setProcessorCatalog([])
-    setEditRamCapacity('')
-    setEditRamType('')
-    setEditDiskCapacity('')
-    setEditDiskType('')
-    setEditScreenSize('')
-    setEditKeyboardType('')
-    setEditKeyboardVersion('')
-    setEditReceptionNotes('')
-  }, [])
+    setBulkCharacteristicsOpen(false)
+    resetCharacteristicsForm()
+  }, [resetCharacteristicsForm])
+
+  const openBulkCharacteristicsEditor = useCallback(() => {
+    if (selectedAssetIds.size === 0) {
+      toast.warning('Sin selección', 'Selecciona al menos un equipo')
+      return
+    }
+    setEditingReception(null)
+    resetCharacteristicsForm()
+    setBulkCharacteristicsOpen(true)
+  }, [selectedAssetIds.size, resetCharacteristicsForm, toast])
 
   const addProcessorToCatalog = useCallback(async () => {
     const name = newProcessorDraft.trim()
@@ -1306,6 +1325,94 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
     editProcessorFamily,
     editProcessorGeneration,
     editProcessor,
+    editRamCapacity,
+    editRamType,
+    editDiskCapacity,
+    editDiskType,
+    editScreenSize,
+    editKeyboardType,
+    editKeyboardVersion,
+    editReceptionNotes,
+    toast,
+    closeReceptionEditor,
+  ])
+
+  const saveBulkCharacteristics = useCallback(async () => {
+    const ids = Array.from(selectedAssetIds)
+    if (ids.length === 0) {
+      toast.warning('Sin selección', 'Selecciona al menos un equipo')
+      return
+    }
+
+    const payload: Record<string, unknown> = { assetIds: ids }
+    const trimField = (v: string) => v.trim()
+    if (trimField(editColor)) payload.color = trimField(editColor)
+    if (trimField(editR2Applicability)) payload.r2Applicability = trimField(editR2Applicability)
+    if (trimField(editDataSanitization)) payload.dataSanitization = trimField(editDataSanitization)
+    if (trimField(editClassificationF)) payload.classificationF = trimField(editClassificationF)
+    if (trimField(editClassificationC)) payload.classificationC = trimField(editClassificationC)
+    if (trimField(editAssetType)) payload.assetType = trimField(editAssetType)
+    if (trimField(editReceptionNotes)) payload.receptionNotes = trimField(editReceptionNotes)
+
+    const hardwareSpecs: Record<string, string> = {}
+    if (trimField(editProcessor)) hardwareSpecs.processor = trimField(editProcessor)
+    if (trimField(editProcessorBrand)) hardwareSpecs.processor_brand = trimField(editProcessorBrand)
+    if (trimField(editProcessorGeneration)) {
+      hardwareSpecs.processor_generation = trimField(editProcessorGeneration)
+    }
+    if (trimField(editProcessorFamily)) hardwareSpecs.processor_family = trimField(editProcessorFamily)
+    if (trimField(editRamCapacity)) hardwareSpecs.ram_capacity = trimField(editRamCapacity)
+    if (trimField(editRamType)) hardwareSpecs.ram_type = trimField(editRamType)
+    if (trimField(editDiskCapacity)) hardwareSpecs.disk_capacity = trimField(editDiskCapacity)
+    if (trimField(editDiskType)) hardwareSpecs.disk_type = trimField(editDiskType)
+    if (trimField(editScreenSize)) hardwareSpecs.screen_size = trimField(editScreenSize)
+    if (trimField(editKeyboardType)) hardwareSpecs.keyboard_type = trimField(editKeyboardType)
+    if (trimField(editKeyboardVersion)) hardwareSpecs.keyboard_version = trimField(editKeyboardVersion)
+    if (Object.keys(hardwareSpecs).length > 0) {
+      payload.hardwareSpecs = hardwareSpecs
+    }
+
+    if (Object.keys(payload).length <= 1) {
+      toast.warning('Sin datos', 'Completa al menos un campo para aplicar a los seleccionados')
+      return
+    }
+
+    setSavingBulkCharacteristics(true)
+    try {
+      const response = await fetch('/api/inventario/bodega/set-selected-reception-fields', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(result.error || 'No se pudieron guardar las características')
+      }
+      toast.success(
+        'Características aplicadas',
+        `${result.updated ?? ids.length} equipo(s) actualizado(s)`
+      )
+      closeReceptionEditor()
+      setSelectedAssetIds(new Set())
+      setIsSelectionMode(false)
+      window.location.reload()
+    } catch (error) {
+      toast.error('Error', error instanceof Error ? error.message : 'Error al guardar')
+    } finally {
+      setSavingBulkCharacteristics(false)
+    }
+  }, [
+    selectedAssetIds,
+    editColor,
+    editR2Applicability,
+    editDataSanitization,
+    editClassificationF,
+    editClassificationC,
+    editAssetType,
+    editProcessor,
+    editProcessorBrand,
+    editProcessorFamily,
+    editProcessorGeneration,
     editRamCapacity,
     editRamType,
     editDiskCapacity,
@@ -2638,6 +2745,14 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
                 {exportingSelectedExcel ? 'Excel…' : 'Excel'}
               </button>
               <button
+                onClick={openBulkCharacteristicsEditor}
+                className="bg-cyan-600 hover:bg-cyan-500 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-cyan-900/20 transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
+                title="Color, F/C, R2, CPU, RAM, disco… en todos los seleccionados"
+              >
+                <ClipboardList className="w-4 h-4" />
+                Características
+              </button>
+              <button
                 onClick={openSelectedSalesPriceEditor}
                 className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-900/20 transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
               >
@@ -2764,7 +2879,7 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
 
       {/* Edit Location Modal */}
       {
-        editingReception && (
+        (editingReception || bulkCharacteristicsOpen) && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center px-4 py-6">
             <div className="absolute inset-0 bg-black/80" onClick={closeReceptionEditor} />
             <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-gray-700 bg-[#0f1419] p-6 space-y-4 shadow-2xl">
@@ -2773,9 +2888,17 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
                   <h3 className="text-lg font-black text-white uppercase tracking-tight">
                     Características del equipo
                   </h3>
-                  <p className="text-xs text-surface-400 font-mono mt-1">
-                    {editingReception.serial_number} · {editingReception.manufacturer} {editingReception.model}
-                  </p>
+                  {bulkCharacteristicsOpen ? (
+                    <p className="text-xs text-cyan-300/90 font-bold mt-1">
+                      {selectedAssetIds.size} equipos seleccionados — solo los campos que completes se aplican a
+                      todos
+                    </p>
+                  ) : editingReception ? (
+                    <p className="text-xs text-surface-400 font-mono mt-1">
+                      {editingReception.serial_number} · {editingReception.manufacturer}{' '}
+                      {editingReception.model}
+                    </p>
+                  ) : null}
                 </div>
                 <button type="button" onClick={closeReceptionEditor} className="p-2 text-surface-400 hover:text-white">
                   <X className="w-4 h-4" />
@@ -3041,11 +3164,19 @@ export default function WarehouseAssetTable({ sections, unified = false }: Wareh
                 </button>
                 <button
                   type="button"
-                  onClick={() => void saveReceptionFields()}
-                  disabled={savingReception}
+                  onClick={() =>
+                    void (bulkCharacteristicsOpen
+                      ? saveBulkCharacteristics()
+                      : saveReceptionFields())
+                  }
+                  disabled={savingReception || savingBulkCharacteristics}
                   className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-widest disabled:opacity-50"
                 >
-                  {savingReception ? 'Guardando...' : 'Guardar'}
+                  {savingReception || savingBulkCharacteristics
+                    ? 'Guardando...'
+                    : bulkCharacteristicsOpen
+                      ? `Aplicar a ${selectedAssetIds.size}`
+                      : 'Guardar'}
                 </button>
               </div>
             </div>

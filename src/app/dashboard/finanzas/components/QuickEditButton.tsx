@@ -5,11 +5,12 @@ import { Pencil, X } from 'lucide-react'
 
 interface Props {
   batchId: string
+  batchLabel?: string
   currentAmount: number
   type: 'cost' | 'revenue'
 }
 
-export function QuickEditButton({ batchId, currentAmount, type }: Props) {
+export function QuickEditButton({ batchId, batchLabel, currentAmount, type }: Props) {
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState(String(currentAmount || ''))
   const [saving, setSaving] = useState(false)
@@ -80,7 +81,9 @@ export function QuickEditButton({ batchId, currentAmount, type }: Props) {
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">Ajustar {label}</h3>
-                <p className="text-sm text-gray-500 dark:text-surface-400 mt-1">Lote: {batchId}</p>
+                {batchLabel ? (
+                  <p className="text-sm text-gray-500 dark:text-surface-400 mt-1">Lote: {batchLabel}</p>
+                ) : null}
               </div>
               <button
                 type="button"

@@ -5,12 +5,14 @@ import { Pencil, X } from 'lucide-react'
 
 interface Props {
   batchId: string
+  /** Código legible del lote (p. ej. COMP-… / ORD…); no mostrar UUID al operador */
+  batchLabel?: string
   type: 'acquisition' | 'logistics' | 'parts' | 'labor' | 'data_wipe' | 'storage' | 'other' | 'marketing'
   currentAmount: number
   label: string
 }
 
-export function EditExpenseButton({ batchId, type, currentAmount, label }: Props) {
+export function EditExpenseButton({ batchId, batchLabel, type, currentAmount, label }: Props) {
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState(String(currentAmount || ''))
   const [saving, setSaving] = useState(false)
@@ -60,7 +62,9 @@ export function EditExpenseButton({ batchId, type, currentAmount, label }: Props
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-xl font-semibold text-white">Ajustar {label}</h3>
-                <p className="text-sm text-surface-400 mt-1">Lote: {batchId}</p>
+                {batchLabel ? (
+                  <p className="text-sm text-surface-400 mt-1">Lote: {batchLabel}</p>
+                ) : null}
               </div>
               <button type="button" className="rounded-full bg-white/5 p-2 text-surface-300 hover:text-white" onClick={() => setOpen(false)}>
                 <X className="w-4 h-4" />

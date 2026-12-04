@@ -1337,3 +1337,157 @@ export async function sendSelectedAssetsToRepair(assetIds: string[]): Promise<{
     return { success: false, error: error instanceof Error ? error.message : 'Error inesperado' }
   }
 }
+
+const REMARKETING_WAREHOUSE_CODE = 'BOD-REM'
+const DIRECT_REMARKETING_NOTE =
+  'Traslado directo a Remarketing desde Por Reparación (flujo por etapa)'
+/**
+ * Envía equipos de BOD-REP directamente a Remarketing sin completar QC en taller.
+ * Cierra la OS activa como QC aprobado para sacarla del flujo de reparación.
+ */
+export async function sendRepairFlowAssetsToRemarketing(
+  assetIds: string[],
+  options?: { reason?: string }
+): Promise<{
+  success: boolean
+  error?: string
+  moved?: number
+  workOrdersClosed?: number
+}> {
+  const supabase = await createClient()
+  await setSession(supabase)
+
+  try {
+    const ids = Array.from(new Set((assetIds || []).map((id) => String(id || '').trim()).filter(Boolean)))
+    if (ids.length === 0) {
+      return { success: false, error: 'Selecciona al menos un equipo' }
+    }
+
+    const { data: remWarehouse, error: whError } = await supabase
+      .from('warehouses')
+      .select('id, name')
+      .eq('code', REMARKETING_WAREHOUSE_CODE)
+      .maybeSingle()
+
+    if (whError || !remWarehouse?.id) {
+      return { success: false, error: 'Bodega BOD-REM (Remarketing) no encontrada' }
+    }
+
+    const { data: assets, error: assetsError } = await supabase
+      .from('assets')
+      .select('id, serial_number, status, current_warehouse_id, batch_id, internal_tag')
+      .in('id', ids)
+
+    if (assetsError) {
+      return { success: false, error: assetsError.message }
+    }
+    if (!assets?.length) {
+      return { success: false, error: 'No se encontraron los equipos seleccionados' }
+    }
+
+    const terminal = assets.filter((a) =>
+      ['destroyed', 'sold', 'scrapped'].includes(String(a.status || ''))
+    )
+    if (terminal.length === ids.length) {
+      return { success: false, error: 'Los equipos seleccionados no se pueden enviar a Remarketing' }
+    }
+
+    const eligible = assets.filter((a) => !terminal.some((t) => t.id === a.id))
+    const { allocateWarehouseTransferCorrelative } = await import(
+      '@/lib/inventario/nextWarehouseTransferCorrelative'
+    )
+    const correlative = await allocateWarehouseTransferCorrelative(supabase)
+    const transferDate = new Date().toISOString()
+    const reason = options?.reason?.trim() || DIRECT_REMARKETING_NOTE
+
+    const { data: { user } } = await supabase.auth.getUser()
+
+    const { error: moveError } = await supabase
+      .from('assets')
+      .update({
+        current_warehouse_id: remWarehouse.id,
+        location: REMARKETING_WAREHOUSE_CODE,
+        status: 'ready_for_sale',
+        last_transfer_date: transferDate,
+        updated_at: transferDate,
+      })
+      .in(
+        'id',
+        eligible.map((a) => a.id)
+      )
+
+    if (moveError) {
+      return { success: false, error: moveError.message }
+    }
+
+    const movements = eligible.map((asset) => ({
+      asset_id: asset.id,
+      batch_id: asset.batch_id ?? null,
+      movement_type: 'transfer' as const,
+      item_type: 'asset',
+      item_id: asset.id,
+      item_sku: asset.internal_tag || asset.serial_number || asset.id,
+      quantity: 1,
+      from_warehouse_id: asset.current_warehouse_id,
+      to_warehouse_id: remWarehouse.id,
+      transfer_date: transferDate,
+      notes: reason,
+      created_by: user?.id || null,
+      reference_number: correlative,
+    }))
+
+    const { error: movementsError } = await supabase.from('inventory_movements').insert(movements)
+    if (movementsError) {
+      console.error('[sendRepairFlowAssetsToRemarketing] movements:', movementsError)
+    }
+
+    const { data: activeWorkOrders } = await supabase
+      .from('work_orders')
+      .select('id, asset_id')
+      .in('asset_id', eligible.map((a) => a.id))
+      .not('status', 'in', '("qc_passed","completed","cancelled","closed")')
+
+    const woIds = (activeWorkOrders || []).map((wo) => wo.id).filter(Boolean)
+    let workOrdersClosed = 0
+    if (woIds.length > 0) {
+      const { error: woError, count } = await supabase
+        .from('work_orders')
+        .update({
+          status: 'qc_passed',
+          qc_passed: true,
+          qc_performed_at: transferDate,
+          qc_performed_by: user?.id ?? null,
+          updated_at: transferDate,
+        })
+        .in('id', woIds)
+
+      if (woError) {
+        console.error('[sendRepairFlowAssetsToRemarketing] work orders:', woError)
+      } else {
+        workOrdersClosed = count ?? woIds.length
+      }
+    }
+
+    for (const asset of eligible) {
+      await supabase.from('asset_history').insert({
+        asset_id: asset.id,
+        action: 'MOVE',
+        location: REMARKETING_WAREHOUSE_CODE,
+        description: `${DIRECT_REMARKETING_NOTE}${asset.serial_number ? ` — ${asset.serial_number}` : ''}`,
+      })
+    }
+
+    const { revalidatePath } = await import('next/cache')
+    revalidatePath('/dashboard/inventario/bodega')
+    revalidatePath('/dashboard/taller')
+
+    return {
+      success: true,
+      moved: eligible.length,
+      workOrdersClosed,
+    }
+  } catch (error) {
+    console.error('[sendRepairFlowAssetsToRemarketing]', error)
+    return { success: false, error: error instanceof Error ? error.message : 'Error inesperado' }
+  }
+}

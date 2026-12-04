@@ -63,7 +63,8 @@ export default function RepairStageTabs({
     <div className="space-y-3">
       <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
         Flujo: Diagnóstico → Reparación → Control de Calidad. Si QC rechaza, regresa a Diagnóstico o Reparación.
-        Si aprueba, el equipo pasa a <strong>Bodega Remarketing</strong>.
+        Si aprueba, el equipo pasa a <strong>Bodega Remarketing</strong>. También puedes usar{' '}
+        <strong>Remarketing</strong> en la fila para enviar directo sin pasar por QC en taller.
       </p>
       <div className="flex flex-wrap gap-2">
         {TABS.map(({ key, label, Icon, activeClass }) => (

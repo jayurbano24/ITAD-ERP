@@ -115,6 +115,7 @@ export function BatchesForSettlementTable({ batches }: BatchesForSettlementTable
                     <span className="text-gray-700 dark:text-surface-300 tabular-nums">{formatCurrency(batch.total_cost)}</span>
                     <QuickEditButton
                       batchId={batch.id}
+                      batchLabel={batch.internal_batch_id}
                       currentAmount={batch.total_cost}
                       type="cost"
                     />
@@ -127,6 +128,7 @@ export function BatchesForSettlementTable({ batches }: BatchesForSettlementTable
                     <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">{formatCurrency(batch.total_sales)}</span>
                     <QuickEditButton
                       batchId={batch.id}
+                      batchLabel={batch.internal_batch_id}
                       currentAmount={batch.total_sales}
                       type="revenue"
                     />

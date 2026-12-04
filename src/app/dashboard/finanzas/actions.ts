@@ -780,31 +780,30 @@ export async function updateBatchTotals(
 
 export async function setBatchExpense(
   batchId: string,
-  expenseType: 'acquisition' | 'logistics' | 'parts' | 'labor' | 'data_wipe' | 'storage' | 'other',
+  expenseType:
+    | 'acquisition'
+    | 'logistics'
+    | 'parts'
+    | 'labor'
+    | 'data_wipe'
+    | 'storage'
+    | 'marketing'
+    | 'other',
   amount: number,
   description?: string
 ) {
-  // Usar cliente admin para evitar bloqueos por RLS
-  const supabase = createAdminClient()
+  let supabase: Awaited<ReturnType<typeof createClient>>
+  try {
+    supabase = createAdminClient() as Awaited<ReturnType<typeof createClient>>
+  } catch {
+    supabase = await createClient()
+  }
 
   if (amount < 0) {
     return { success: false, error: 'El monto no puede ser negativo' }
   }
 
   try {
-    // Pre-chequeo: validar que la tabla/columnas existen en el esquema
-    const { error: schemaError } = await supabase
-      .from('expense_ledger')
-      .select('id')
-      .limit(1)
-
-    if (schemaError) {
-      return {
-        success: false,
-        error:
-          'La tabla expense_ledger no está disponible en el esquema o el cache no se ha actualizado. Ejecuta la migración (sql/011a_financial_tables.sql) en Supabase y reinicia/espera el refresco del cache.'
-      }
-    }
 
     // Intentar actualizar el registro resumen (reference_number='summary')
     const { data: existing } = await supabase
